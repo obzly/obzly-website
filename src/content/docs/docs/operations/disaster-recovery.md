@@ -3,8 +3,6 @@ title: Disaster recovery
 description: Failure scenarios for an Obzly deployment, what each one puts at risk, and how to recover.
 ---
 
-<!-- Source: obzly-dev/docs/runbooks/dr.md, obzly-dev/README.md, obzly-dev/frontend/src/features/settings/ui/UpdatesComponent.tsx -->
-
 Backups, the restore order and `obzly reconcile` (the `./main reconcile` command) are described in
 [Backup & restore](/docs/operations/backup-restore/). This page covers what each kind of failure
 puts at risk and what to do about it.

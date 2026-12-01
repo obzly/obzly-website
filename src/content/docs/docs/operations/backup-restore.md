@@ -3,8 +3,6 @@ title: Backup & restore
 description: What to back up in an Obzly deployment, how to do it, and the order to restore in.
 ---
 
-<!-- Source: obzly-dev/docs/runbooks/backup-restore.md, obzly-dev/frontend/src/features/settings/ui/UpdatesComponent.tsx -->
-
 The targets: an **RPO of 5 minutes** for the catalog and identity data in Postgres, and **no
 loss** for segments already uploaded to object storage.
 

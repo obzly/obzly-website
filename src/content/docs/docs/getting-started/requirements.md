@@ -3,8 +3,6 @@ title: System requirements
 description: What a Docker or Kubernetes installation of Obzly needs - hosts, versions, CPU, memory, disk, the services you provide and the ports it uses.
 ---
 
-<!-- Source: obzly-dev/README.md, obzly-dev/install-obzly.sh, obzly-dev/deploy/docker/docker-compose.yml.example, obzly-dev/deploy/docker/docker-compose.ha.yml.example, obzly-dev/deploy/helm/obzly/values.yaml, obzly-dev/deploy/helm/obzly/README.md, obzly-dev/deploy/helm/obzly/templates/broker.yaml, obzly-dev/deploy/helm/obzly-probe/values.yaml, obzly-dev/ARCHITECTURE.md (Capacity and cost model) -->
-
 Obzly runs as one image, `ghcr.io/obzly/obzly`, next to Postgres and Valkey. On Docker it starts
 as a single container on one host; on Kubernetes the Helm chart runs each role as its own tier.
 This page lists what each needs, using the defaults that ship with Obzly v1.2.4.

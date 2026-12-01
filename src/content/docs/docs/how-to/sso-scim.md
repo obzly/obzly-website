@@ -2,7 +2,6 @@
 title: SSO & SCIM
 description: Set up OIDC single sign-on with group-to-role mapping, TOTP MFA, and SCIM 2.0 provisioning from Okta or Microsoft Entra ID.
 ---
-<!-- Source: obzly-dev/README.md, obzly-dev/ARCHITECTURE.md, obzly-dev/docs/configuration.md, obzly-dev/frontend/src/features/settings/ui/SSOSettingsComponent.tsx, obzly-dev/frontend/src/features/settings/ui/IdentityAccessComponent.tsx, obzly-dev/frontend/src/features/settings/ui/GeneralSettingsComponent.tsx, obzly-dev/backend/internal/features/users/models/user.go, obzly-dev/frontend/src/features/settings/ui/SSOGroupMappingsModal.tsx, obzly-dev/frontend/src/features/organizations/ui/SCIMComponent.tsx, obzly-dev/backend/internal/features/organizations/scim_http.go, obzly-dev/backend/internal/features/organizations/scim_tokens.go -->
 
 Obzly has three identity features that work together:
 

@@ -3,7 +3,7 @@ title: Quick install
 description: Install Obzly on a single Debian or Ubuntu host with one command.
 ---
 
-<!-- Source: obzly-dev/README.md, obzly-dev/install-obzly.sh, obzly/install-obzly.sh, obzly-dev/backend/cmd/main.go, obzly-dev/deploy/helm/obzly/templates/NOTES.txt -->
+<!-- Source: obzly/install-obzly.sh -->
 
 The install script is the fastest way to run Obzly on one Linux host. It works on **Ubuntu,
 Debian and Raspberry Pi OS** and must run as root. On other systems, use

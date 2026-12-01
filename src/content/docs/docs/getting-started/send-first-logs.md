@@ -3,8 +3,6 @@ title: Send your first logs
 description: Send logs to Obzly over plain HTTP, OTLP, or Prometheus remote-write.
 ---
 
-<!-- Source: obzly-dev/README.md, obzly-dev/docs/configuration.md, obzly-dev/backend/internal/features/logs/receiving/controller.go, obzly-dev/backend/internal/features/prometheus/remotewrite/http_controller.go -->
-
 You need a [project ID and an API key](/docs/getting-started/first-project/). The examples use
 `localhost:4005`; replace it with your Obzly host.
 

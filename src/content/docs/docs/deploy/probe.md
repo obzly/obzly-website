@@ -3,8 +3,6 @@ title: Synthetics probe
 description: Install obzly-probe on a Linux VM, in Docker or with Helm, to run synthetic monitors and cloud scans from your own locations.
 ---
 
-<!-- Source: obzly-dev/deploy/probe/install.sh, obzly-dev/deploy/probe/obzly-probe.service, obzly-dev/deploy/helm/obzly-probe/values.yaml, obzly-dev/deploy/helm/obzly-probe/Chart.yaml, obzly-dev/deploy/helm/obzly-probe/templates/NOTES.txt, obzly-dev/deploy/helm/obzly-probe/templates/deployment.yaml, obzly-dev/deploy/helm/obzly-probe/templates/pdb.yaml, obzly-dev/deploy/helm/obzly-probe/templates/serviceaccount.yaml, obzly-dev/docs/configuration.md, obzly-dev/docs/SYNTHETICS.md, obzly-dev/docs/runbooks/upgrade.md -->
-
 `obzly-probe` is a small static binary that runs [synthetic monitors](/docs/how-to/synthetics/)
 and [cloud connection](/docs/how-to/cloud-connections/) scans from where you install it. It pulls
 its configuration from the control plane, runs the monitors on its own schedule, and sends the

@@ -3,8 +3,6 @@ title: First project & API key
 description: Create a project, get its ID and API key, and give your team access.
 ---
 
-<!-- Source: obzly-dev/README.md, obzly-dev/backend/internal/features/users/controllers/user_controller.go, obzly-dev/frontend/src/features/users/ui/UsersComponent.tsx, obzly-dev/frontend/src/features/settings/ui/IdentityAccessComponent.tsx -->
-
 Install Obzly once and use it for all your applications. Everything you send lands in a
 **project**, and every project has its own project ID and API keys.
 

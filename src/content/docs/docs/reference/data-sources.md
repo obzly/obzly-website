@@ -2,7 +2,6 @@
 title: Data sources
 description: The built-in Data Sources catalog, what each entry generates, and how to send OTLP from anything else.
 ---
-<!-- Source: obzly-dev/frontend/src/features/projects/ui/dataSources/catalog.ts, obzly-dev/frontend/src/features/projects/ui/dataSources/types.ts, obzly-dev/frontend/src/features/projects/ui/dataSources/DataSourceConfigModal.tsx, obzly-dev/frontend/src/features/projects/ui/dataSources/otelCollectorCommon.ts, obzly-dev/frontend/src/features/projects/ui/dataSources/customOtlpDataSource.ts, obzly-dev/frontend/src/features/projects/ui/dataSources/kubernetesDataSource.ts, obzly-dev/README.md -->
 
 Obzly speaks OTLP over gRPC and HTTP, so anything that exports OpenTelemetry can send it logs,
 traces and metrics without a proprietary client library. For common infrastructure you don't

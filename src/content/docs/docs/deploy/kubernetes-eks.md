@@ -3,8 +3,6 @@ title: Kubernetes on EKS
 description: Deploy Obzly on AWS EKS with plain kubectl apply -k manifests, as a single replica or a highly available Site.
 ---
 
-<!-- Source: obzly-dev/deploy/kubernetes/eks/README.md, obzly-dev/deploy/kubernetes/eks/ha/README.md, obzly-dev/deploy/kubernetes/eks/control-plane/README.md, obzly-dev/deploy/kubernetes/eks/common/configmap.yaml, obzly-dev/deploy/kubernetes/eks/secret.yaml -->
-
 [`deploy/kubernetes/eks`](https://github.com/obzly/obzly/tree/main/deploy/kubernetes/eks) holds
 plain manifests for `kubectl apply -k` and GitOps tools that prefer them. They target AWS EKS with
 an arm64 (Graviton) node pool, externally hosted Postgres (RDS/Aurora) and S3 access through IRSA.

@@ -2,7 +2,6 @@
 title: Promoting fields
 description: Copy up to 12 log fields per project into typed columns for faster filters, group-bys and number ranges.
 ---
-<!-- Source: obzly-dev/README.md, obzly-dev/backend/internal/features/projects/services/promoted_field_service.go, obzly-dev/backend/internal/features/projects/models/promoted_field.go, obzly-dev/backend/internal/features/projects/controllers/project_controller.go, obzly-dev/backend/internal/features/logs/querying/validator.go, obzly-dev/frontend/src/features/projects/ui/PromotedFieldsComponent.tsx -->
 
 Custom log fields are stored together in one JSON column, so filtering on one means parsing every
 log's fields. **Promoting** a field copies it into its own typed column at ingest. Searches,
