@@ -3,7 +3,7 @@ title: Upgrade
 description: Check that it is safe to upgrade, roll out in the right order, and roll back one release if needed.
 ---
 
-<!-- Source: obzly-dev/docs/runbooks/upgrade.md, obzly-dev/ARCHITECTURE.md, obzly-dev/deploy/helm/obzly/Chart.yaml, obzly-dev/deploy/helm/obzly-probe/Chart.yaml, obzly-dev/frontend/src/features/settings/ui/UpdatesComponent.tsx, obzly-dev/frontend/src/features/settings/ui/UpgradeStatusComponent.tsx, obzly/docs/runbooks/upgrade.md, obzly/docs/releases/v1.1.0.md, obzly/docs/releases/v1.2.0.md -->
+<!-- Source: obzly/docs/runbooks/upgrade.md, obzly/docs/releases/v1.1.0.md, obzly/docs/releases/v1.2.0.md -->
 
 Obzly rolls forward one version at a time and can roll back one. **Obzly settings → Updates** (or
 `GET /api/v1/system/upgrade-status`, for admins) tells you whether it is safe to deploy the next

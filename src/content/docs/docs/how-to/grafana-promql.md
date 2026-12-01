@@ -2,7 +2,6 @@
 title: Grafana via the PromQL API
 description: Point a Grafana Prometheus datasource at Obzly, push metrics with Prometheus remote-write, and understand rollups and attribute names.
 ---
-<!-- Source: obzly-dev/README.md, obzly-dev/ARCHITECTURE.md, obzly-dev/backend/internal/features/metrics/promapi/controller.go, obzly-dev/backend/internal/features/metrics/promapi/service.go, obzly-dev/backend/internal/features/prometheus/remotewrite/http_controller.go, obzly-dev/backend/internal/features/traces/jaeger/controller.go, obzly-dev/backend/internal/features/dashboards/services/import_grafana.go -->
 
 Obzly stores metrics from OTLP and from Prometheus remote-write, and serves them through a
 Prometheus-compatible HTTP query API. An existing Grafana Prometheus datasource, and most

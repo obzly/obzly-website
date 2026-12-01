@@ -2,7 +2,6 @@
 title: Kubernetes logs & metrics with the OTel Collector
 description: Collect pod logs, node and kubelet metrics and cluster state with an OpenTelemetry Collector DaemonSet, and add zero-code traces with OBI.
 ---
-<!-- Source: obzly-dev/frontend/src/features/projects/ui/kubernetesOtelConfig.ts, obzly-dev/frontend/src/features/projects/ui/dataSources/kubernetesDataSource.ts, obzly-dev/docs/runbooks/upgrade.md, obzly-dev/frontend/src/features/projects/ui/dataSources/obiDataSource.ts, obzly-dev/deploy/kubernetes/obi/README.md -->
 
 This guide runs an OpenTelemetry Collector on every node of a Kubernetes cluster. It sends
 everything to one Obzly project over OTLP/HTTP, authenticated with an API key:

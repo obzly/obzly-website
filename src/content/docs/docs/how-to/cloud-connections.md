@@ -3,7 +3,7 @@ title: Cloud connections
 description: Give a probe group read-only access to AWS accounts and Azure subscriptions for the infrastructure inventory, cloud cost and security posture.
 ---
 
-<!-- Source: obzly-dev/docs/INFRASTRUCTURE.md, obzly-dev/deploy/cloud/aws/obzly-readonly-role.yaml, obzly-dev/deploy/cloud/azure/obzly-reader.bicep, obzly-dev/deploy/cloud/azure/obzly-identity.bicep, obzly-dev/deploy/cloud/README.md, obzly-dev/frontend/src/features/infrastructure/lib/cloudTemplates.ts, obzly-dev/docs/runbooks/upgrade.md, obzly/docs/INFRASTRUCTURE.md, obzly/docs/CLOUD_COST_POSTURE.md, obzly/docs/runbooks/upgrade.md, obzly/deploy/cloud/aws/obzly-readonly-role.yaml, obzly/deploy/cloud/azure/obzly-reader.bicep, obzly/deploy/cloud/azure/obzly-cost-export.bicep, obzly/frontend/src/features/infrastructure/ui/CloudWizard.tsx, obzly/frontend/src/features/infrastructure/ui/CloudConnectionsComponent.tsx, obzly/frontend/src/features/infrastructure/lib/cloudTemplates.ts -->
+<!-- Source: obzly/docs/INFRASTRUCTURE.md, obzly/docs/CLOUD_COST_POSTURE.md, obzly/docs/runbooks/upgrade.md, obzly/deploy/cloud/aws/obzly-readonly-role.yaml, obzly/deploy/cloud/azure/obzly-reader.bicep, obzly/deploy/cloud/azure/obzly-cost-export.bicep, obzly/frontend/src/features/infrastructure/ui/CloudWizard.tsx, obzly/frontend/src/features/infrastructure/ui/CloudConnectionsComponent.tsx, obzly/frontend/src/features/infrastructure/lib/cloudTemplates.ts -->
 
 A **cloud connection** is **read-only** access to one AWS account (or a whole AWS Organization) or
 one Azure subscription (or a management group). A [probe group](/docs/deploy/probe/) uses it to

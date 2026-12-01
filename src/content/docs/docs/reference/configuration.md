@@ -2,7 +2,6 @@
 title: Configuration
 description: Every environment variable Obzly reads at startup, with its default and what it controls.
 ---
-<!-- Source: obzly-dev/docs/configuration.md, obzly-dev/backend/internal/config/config.go, obzly-dev/backend/internal/features/sharedconfig/loader.go, obzly-dev/backend/cmd/probe/main.go, obzly-dev/frontend/src/features/alerts/ui/NotificationSettingsComponent.tsx -->
 
 Obzly is configured entirely through environment variables read at startup. Where you set them
 depends on how you deploy:

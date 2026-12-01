@@ -3,8 +3,6 @@ title: Control plane & Sites
 description: Put one sign-in and UI in front of many independently deployed Obzly installs, while each keeps its own data.
 ---
 
-<!-- Source: obzly-dev/README.md, obzly-dev/deploy/README.md, obzly-dev/deploy/kubernetes/eks/control-plane/README.md, obzly-dev/ARCHITECTURE.md, obzly-dev/deploy/docker/docker-compose.multisite.yml.example, obzly-dev/deploy/docker/docker-compose.control-plane.yml.example, obzly-dev/docs/configuration.md, obzly-dev/docs/runbooks/upgrade.md, obzly-dev/frontend/src/features/settings/ui/SettingsComponent.tsx, obzly-dev/frontend/src/features/alerts/ui/NotificationSettingsComponent.tsx -->
-
 Multi-site is optional. Once you run Obzly in more than one region, cluster or environment, a
 **control plane** gives users one place to sign in and one UI for all of them, without moving any
 data and without exposing each install's query and admin API to the internet.

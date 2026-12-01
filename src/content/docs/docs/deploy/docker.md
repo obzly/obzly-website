@@ -3,8 +3,6 @@ title: Docker
 description: Run Obzly with Docker Compose as one container, with every role split out for HA, or as a multi-site setup.
 ---
 
-<!-- Source: obzly-dev/deploy/docker/README.md, obzly-dev/deploy/README.md, obzly-dev/deploy/docker/docker-compose.yml.example, obzly-dev/deploy/docker/docker-compose.ha.yml.example, obzly-dev/deploy/docker/.env.example, obzly-dev/deploy/docker/docker-compose.multisite.yml.example, obzly-dev/deploy/docker/docker-compose.control-plane.yml.example -->
-
 The [`deploy/docker`](https://github.com/obzly/obzly/tree/main/deploy/docker) directory has four
 Compose files. Copy the one you want to `docker-compose.yml` in the **repository root** (the
 examples build the image from source, with the repository root as build context), copy

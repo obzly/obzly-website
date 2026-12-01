@@ -3,8 +3,6 @@ title: Synthetic monitoring
 description: Test APIs, certificates, ports, DNS and hosts from your own locations on a schedule, and alert when they fail.
 ---
 
-<!-- Source: obzly-dev/docs/SYNTHETICS.md, obzly-dev/docs/examples/synthetics-checks.yaml, obzly-dev/README.md -->
-
 Synthetic monitoring runs **monitors** (checks) against your APIs and endpoints from several
 locations on a schedule. Each run records whether the target was reachable, how long each phase of
 the request took, whether every assertion passed, and the state of its TLS certificate. Results are

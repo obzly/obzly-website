@@ -9,7 +9,7 @@ platform: marketing pages plus the user docs, built with [Astro](https://astro.b
 | `src/pages/` | Marketing pages: `/`, `/features/`, `/architecture/` |
 | `src/content/docs/docs/` | Docs, served under `/docs/` (Starlight, with Pagefind search) |
 | `src/styles/custom.css` | Brand colours and Jost on Starlight's CSS variables |
-| `public/` | `logo.svg`, `favicon.svg` (copied from obzly-dev), `CNAME`, `robots.txt` |
+| `public/` | `logo.svg`, `favicon.svg` (copied from the product repo), `CNAME`, `robots.txt` |
 | `src/seo/` | Search and link previews: share-image text per page (`cards.ts`), the image drawing (`render.ts`), schema.org structured data (`site.ts`) |
 | `src/pages/og/`, `logo.png.ts`, `llms.txt.ts` | Built at `npm run build`: a 1200x630 share image per page, a PNG logo, and `/llms.txt` |
 | `src/routeData.ts` | Starlight middleware: share image and breadcrumbs on every docs page |
@@ -44,10 +44,11 @@ Dependencies are pinned to exact versions; update them deliberately and commit `
 
 ## Where the docs come from
 
-Every docs page is adapted from files in the product repo (obzly-dev) and names them in a
-`Source:` comment under its frontmatter. When those files change, update the page here.
+Every docs page is adapted from files in the product repo,
+[obzly/obzly](https://github.com/obzly/obzly). This table lists them; when those files change,
+update the page here.
 
-| Docs page | obzly-dev source |
+| Docs page | obzly/obzly source |
 |---|---|
 | `docs/index.mdx` | `README.md` |
 | `getting-started/requirements` | `README.md`, `install-obzly.sh`, `deploy/docker/*.example`, `deploy/helm/obzly/values.yaml`, `deploy/helm/obzly-probe/values.yaml`, `ARCHITECTURE.md` (Capacity and cost model, Spot) |
@@ -98,7 +99,7 @@ table, and each `<tool>.ts` holds one comparison page (the shape is in `types.ts
 ## Community links
 
 `/community/` and `/donate/` link to GitHub on the product repo, `obzly/obzly`, so these must exist
-there (they arrive when the repo is published from obzly-dev):
+there:
 
 - Issue forms `.github/ISSUE_TEMPLATE/bug_report.yml` and `feature_request.yml` (linked as
   `issues/new?template=...`), `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md` and `SECURITY.md`, with

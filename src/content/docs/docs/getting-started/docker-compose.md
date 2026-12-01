@@ -3,8 +3,6 @@ title: Docker Compose
 description: Run Obzly, Postgres and Valkey on one host with Docker Compose.
 ---
 
-<!-- Source: obzly-dev/README.md, obzly-dev/deploy/docker/README.md, obzly-dev/deploy/docker/docker-compose.yml.example, obzly-dev/deploy/docker/.env.example -->
-
 Obzly runs as one app container next to its own Postgres and Valkey containers. This is the same
 shape the [install script](/docs/getting-started/quick-install/) sets up; use Compose directly if
 you want to customize it or aren't on a Debian/Ubuntu host.

@@ -3,8 +3,6 @@ title: Monitoring Obzly
 description: Scrape Obzly's own Prometheus metrics, load its alert rules and Grafana dashboard, and read its self-traces.
 ---
 
-<!-- Source: obzly-dev/deploy/observability/README.md, obzly-dev/README.md, obzly-dev/docs/runbooks/upgrade.md, obzly-dev/ARCHITECTURE.md, obzly-dev/frontend/src/features/settings/ui/UpdatesComponent.tsx, obzly-dev/frontend/src/features/settings/ui/SettingsOverviewComponent.tsx -->
-
 Every Obzly role serves Prometheus metrics on an internal port, the
 [`deploy/observability`](https://github.com/obzly/obzly/tree/main/deploy/observability) directory
 has SLO alert rules and a ready Grafana dashboard, and each Site samples its own requests and

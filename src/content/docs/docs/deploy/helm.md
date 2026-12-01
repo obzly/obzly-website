@@ -3,8 +3,6 @@ title: Helm chart
 description: Deploy an Obzly Site or control plane on any Kubernetes cluster with the Helm chart.
 ---
 
-<!-- Source: obzly-dev/deploy/helm/obzly/README.md, obzly-dev/deploy/helm/obzly/templates/NOTES.txt, obzly-dev/deploy/helm/obzly/values.yaml, obzly-dev/deploy/helm/obzly/Chart.yaml, obzly-dev/deploy/helm/obzly-probe/values.yaml, obzly-dev/deploy/README.md, obzly-dev/docs/runbooks/upgrade.md -->
-
 One chart, in [`deploy/helm/obzly`](https://github.com/obzly/obzly/tree/main/deploy/helm/obzly),
 deploys every role. It renders the same pods as the
 [plain Kubernetes manifests](/docs/deploy/kubernetes-eks/), with values instead of edited YAML.

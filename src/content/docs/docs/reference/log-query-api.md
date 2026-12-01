@@ -2,7 +2,6 @@
 title: Log query API
 description: Search a project's logs over HTTP with structured query trees, SQL or streaming, with request and response shapes, operators and limits.
 ---
-<!-- Source: obzly-dev/backend/internal/features/logs/querying/readme.md, obzly-dev/backend/internal/features/logs/querying/controller.go, obzly-dev/backend/internal/features/logs/querying/validator.go, obzly-dev/backend/internal/features/logs/querying/dto.go, obzly-dev/backend/internal/features/logs/core/dto.go, obzly-dev/backend/internal/features/logs/core/search_query.go -->
 
 The log query API is what Obzly's own **Search** page uses. It takes a structured query tree
 over a time range and returns matching logs, newest first, with cursor paging. The same

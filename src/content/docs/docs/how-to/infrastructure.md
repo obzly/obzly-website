@@ -3,7 +3,7 @@ title: Infrastructure inventory
 description: See every cluster, node, host, workload, pod, container and service your agents report, with health, lifecycle and changes.
 ---
 
-<!-- Source: obzly-dev/docs/INFRASTRUCTURE.md, obzly-dev/README.md, obzly-dev/docs/configuration.md, obzly-dev/docs/runbooks/upgrade.md, obzly/docs/INFRASTRUCTURE.md, obzly/docs/releases/v1.1.0.md, obzly/docs/releases/v1.2.0.md, obzly/frontend/src/features/infrastructure/ui/OverviewComponent.tsx, obzly/frontend/src/features/infrastructure/ui/AssetDetailDrawer.tsx, obzly/frontend/src/features/cost/ui/ResourceCostPanel.tsx, obzly/frontend/src/features/posture/ui/ResourcePosturePanel.tsx -->
+<!-- Source: obzly/docs/INFRASTRUCTURE.md, obzly/docs/releases/v1.1.0.md, obzly/docs/releases/v1.2.0.md, obzly/frontend/src/features/infrastructure/ui/OverviewComponent.tsx, obzly/frontend/src/features/infrastructure/ui/AssetDetailDrawer.tsx, obzly/frontend/src/features/cost/ui/ResourceCostPanel.tsx, obzly/frontend/src/features/posture/ui/ResourcePosturePanel.tsx -->
 
 The **Infrastructure** tab lists every asset Obzly knows about, with its health and the reason for
 it, its lifecycle, and recent changes. It is built from the data your agents already send:
