@@ -59,7 +59,7 @@ import SyntheticsCloud from '../components/diagrams/SyntheticsCloud.astro';
 			<div class="two">
 				<div><h3>Durable ingest</h3><p>A batch is acknowledged only after the JetStream buffer has stored it on three replicas. Rows are searchable before they're written to Parquet.</p></div>
 				<div><h3>Backpressure</h3><p>When the buffer is full, clients get <code>429</code> or <code>RESOURCE_EXHAUSTED</code> and OTel Collectors retry.</p></div>
-				<div><h3>One owner per shard</h3><p>Leases give each ingest and compaction shard exactly one worker. Rolling updates drain readiness first.</p></div>
+				<div><h3>One owner per shard</h3><p>Leases give each ingest and compaction shard exactly one worker, placed by load, and a busy project spreads over up to 8 lanes. Rolling updates drain readiness first.</p></div>
 				<div><h3>Storage layout</h3><p>Parquet is compacted in levels into hour-sorted files of one day each. A partitioned Postgres catalog keeps per-file statistics.</p></div>
 				<div><h3>Cache warmup</h3><p>Queriers keep their cache on a volume, pre-fetch each segment they own as it's uploaded, and warm up on start.</p></div>
 				<div><h3>Self-monitoring</h3><p>Every role serves Prometheus metrics on an internal port and traces its own requests into a system project.</p></div>

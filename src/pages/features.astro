@@ -61,7 +61,7 @@ import Marketing from '../layouts/Marketing.astro';
 				<h2>Follow a request across services</h2>
 				<ul>
 					<li><b>OTLP traces</b> over gRPC or HTTP, from any OpenTelemetry SDK.</li>
-					<li><b>Trace explorer</b> and a <b>service map</b> built from real calls.</li>
+					<li><b>Trace explorer</b> and a <b>service map</b> built from real calls, read from span rollups so a 24-hour map loads in under a second.</li>
 					<li><b>Jaeger-compatible query API</b>: existing Jaeger clients work unmodified.</li>
 					<li><b>Tail sampling</b> keeps whole traces, not random spans.</li>
 					<li><b>Zero-code traces</b> on Kubernetes with OpenTelemetry eBPF Instrumentation (OBI).</li>
@@ -102,7 +102,7 @@ import Marketing from '../layouts/Marketing.astro';
 				<ul>
 					<li><b>OTLP and Prometheus remote-write</b> ingestion.</li>
 					<li><b>PromQL-compatible API</b>: point an existing Grafana Prometheus datasource at Obzly.</li>
-					<li><b>Rollups</b> at 5 minutes and 1 hour keep long ranges fast and can outlive raw samples.</li>
+					<li><b>Rollups</b> at 5 minutes and 1 hour keep long ranges fast and can outlive raw samples, and per-series partials answer PromQL range functions exactly without reading every sample.</li>
 					<li><b>Host and Kubernetes metrics</b> from the generated Collector config.</li>
 				</ul>
 			</div>
@@ -289,7 +289,7 @@ import Marketing from '../layouts/Marketing.astro';
 				<ul>
 					<li><b>MCP server at /mcp</b>: Claude Code, Cursor, claude.ai and Claude Desktop can search logs, run SQL over them, inspect traces and service maps, run PromQL, and read alerts, incidents, dashboards, synthetics, inventory, web analytics, cost and posture.</li>
 					<li><b>Read-only by default</b>, with exactly the access your account has. Tokens work only on <code>/mcp</code>.</li>
-					<li><b>Optional write tools</b>: create or expire a silence, create a dashboard or add a panel. They need the <code>mcp:write</code> scope, an MFA session and confirmation, and every call is audit-logged.</li>
+					<li><b>Optional write tools</b>: create or expire a silence, create a dashboard or add a panel. They are off until the server sets <code>MCP_WRITE_ENABLED=true</code>, then need the <code>mcp:write</code> scope, an MFA session and confirmation, and every call is audit-logged.</li>
 					<li><b>Browser sign-in</b> for claude.ai and Claude Desktop, with connected apps listed and revocable in your profile.</li>
 					<li><b>Multi-site aware</b>: one endpoint covers every Site you can access.</li>
 					<li><b>Claude Code usage</b> per project: cost, tokens, cache use and sessions.</li>
@@ -321,11 +321,11 @@ import Marketing from '../layouts/Marketing.astro';
 				<h2>Identity, scale and recovery</h2>
 				<ul>
 					<li><b>SSO</b> through any OIDC provider, with Microsoft Entra ID group mapping.</li>
-					<li><b>SCIM 2.0</b> from Okta or Entra ID; <b>TOTP MFA</b> required for admins, or for everyone with one switch.</li>
+					<li><b>SCIM 2.0</b> from Okta or Entra ID; <b>TOTP MFA</b> required for every account, or your SSO provider's MFA where you trust it.</li>
 					<li><b>Settings overview</b>: deployments, ingest and storage per Site, what needs attention, and readiness before each upgrade.</li>
 					<li><b>Organizations, teams and plans</b> with per-organization quotas.</li>
 					<li><b>High availability</b>: rolling updates with readiness draining, leases so each shard has one owner, no single query node.</li>
-					<li><b>Durable ingest</b>: losing an api pod, a worker or one broker loses no acknowledged data.</li>
+					<li><b>Durable ingest</b>: losing an api pod, a worker, one broker or Valkey loses no acknowledged data, and a resent batch is stored once. Busy projects spread over several workers.</li>
 					<li><b>Disaster recovery</b> runbooks with a measured restore drill (RPO under a minute) and a weekly integrity audit.</li>
 					<li><b>Audit log</b> of every change and every denied request, with CSV export.</li>
 					<li><b>Themes</b>: six themes, a System mode and colour-blind safe chart colours. Each person picks their own; admins set the defaults.</li>

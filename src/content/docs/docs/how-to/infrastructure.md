@@ -77,7 +77,7 @@ Each build also keeps the hour's asset counts by kind and health for **30 days**
 Overview's kind tiles their 7-day trend and the change against 24 hours ago. On a control plane,
 the trend and change are left out while a Site has no history (a Site older than v1.2.0), the
 change until every Site has counts from 24 hours ago, and the change also while a Site has more
-assets than it returns (see [Limits and retention](#limits-and-retention)).
+assets than it returns.
 
 ## Using the tab
 
@@ -88,7 +88,8 @@ assets than it returns (see [Limits and retention](#limits-and-retention)).
   top CPU and memory consumers (pods, nodes and hosts), and breakdowns by Site (or project on a
   standalone Site) and by cloud and region.
 - **Assets:** kind and health filters, Site and cluster filters, a search by name, label or IP,
-  and sorting from the table headers. Columns include CPU, memory, restarts in
+  and sorting from the table headers, paged on each Site. Terminated assets are hidden until you
+  select **Show terminated**. Columns include CPU, memory, restarts in
   24 hours, age, last seen and lifecycle. Switch between **Flat** and **Tree**: cluster → node →
   pod, cluster → namespace → workload → pod, host → containers.
 - **Asset detail** opens as a panel from the right: health and its reasons, relationships (parents
@@ -132,9 +133,11 @@ directly under their namespace.
 
 ## Limits and retention
 
-- Each Site returns at most **5000 assets**, worst health first. The tab says when a Site has more.
+- The Assets list is paged, sorted and filtered on each Site ("Showing a–b of M"), so a large
+  inventory opens quickly and nothing is cut off. In **Tree** view, a branch loads its children
+  when you open it.
 - An asset that isn't seen for `INVENTORY_RETENTION_DAYS` days (default `30`) is dropped;
-  terminated pods and containers go after 7 days. See
+  terminated pods and containers go after 24 hours, and deleted workloads after 7 days. See
   [Configuration](/docs/reference/configuration/#infrastructure-inventory).
 - Health thresholds are the defaults above; they can't be changed per project.
 

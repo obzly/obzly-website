@@ -25,8 +25,14 @@ curl -X POST "http://localhost:4005/api/v1/logs/receiving/YOUR_PROJECT_ID" \
 - A batch holds up to 5,000 logs and 10 MB.
 
 A successful request returns `202 Accepted`. The project's settings decide whether the API key is
-required and which domains or IPs may send; a `429` means you hit the project's rate limit or the
-ingest buffer is full, so retry later.
+required and which domains or IPs may send. A `429` means the batch is over the project's logs per
+second limit or the ingest buffer is full: nothing in it was stored, so send it again after the
+`Retry-After` delay. OpenTelemetry SDKs and the Collector retry it for you.
+
+The **Ingestion status** card on the project's **Data Sources** page shows whether each signal is
+**Sending**, **Quiet** or **Stopped**, and how much data was refused in the last 24 hours, per
+signal and reason (over the rate limit, buffer full, invalid API key, sender not allowed and
+others).
 
 ## OpenTelemetry (OTLP)
 

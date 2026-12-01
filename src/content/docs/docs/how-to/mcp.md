@@ -12,16 +12,16 @@ AI usage and web analytics, with exactly the access your own account has.
 The endpoint is **read-only by default**. Every tool calls the same REST API the UI uses, as you,
 so project permissions, validation and limits are the same as in the UI. Each tool may call only
 the read endpoints it needs. A few [write tools](#write-tools) (silences and dashboards) exist, but
-only for a token or app you explicitly allow to make changes.
+only when the server turns them on and you explicitly allow a token or app to make changes.
 
 ## Connect Claude Code or Cursor
 
 Tools that can send a header authenticate with a personal access token.
 
 1. Open your profile (**Edit profile** in the user menu) and find **AI assistant access (MCP)**.
-2. Click **Create token**. Give it a name and a lifetime of 30 days, 90 days or 1 year. If you have
-   MFA turned on, you also enter your authenticator code. Leave **Also allow changes (write
-   access)** off for a read-only token.
+2. Click **Create token**. Give it a name and a lifetime of 30 days, 90 days or 1 year. You also enter
+   your authenticator code. Leave **Also allow changes (write access)** off for a read-only token
+   (it's only offered when the server allows write access).
 3. Copy the token. It starts with `obz_pat_` and is shown only once. The dialog also shows ready
    to paste setup snippets.
 
@@ -225,7 +225,8 @@ Prompts are investigation playbooks a client can offer you:
 
 ## Write tools
 
-Write tools are optional and off by default. They let an assistant make a few changes for you:
+Write tools are optional and off by default, on the server and for every token and app. They let
+an assistant make a few changes for you:
 
 | Tool | What it does |
 | --- | --- |
@@ -239,7 +240,12 @@ read-only.
 
 ### Allow write access
 
-Write tools need the `mcp:write` scope, which is never granted unless you opt in:
+First, the server must allow it: set `MCP_WRITE_ENABLED=true` on the server that serves `/mcp`
+(the control plane, or a standalone Site). While it's `false` (the default), the write tools aren't
+listed, new tokens and app connections can't ask for write access, and tokens and apps granted it
+earlier stay read-only. They can write again once it's turned on, without being re-created.
+
+Then each token or app needs the `mcp:write` scope, which is never granted unless you opt in:
 
 - **Access token:** tick **Also allow changes (write access)** when you create it. You can't add
   write access to an existing token; create a new one.
@@ -248,8 +254,8 @@ Write tools need the `mcp:write` scope, which is never granted unless you opt in
   until you tick it. Leave it off and the app stays read-only.
 
 Write access also needs two-factor authentication: the token must be created, or the app
-connected, from a session that passed MFA. Turn it on under your profile first, unless you sign in
-through a provider that enforces it. A read-only token or app doesn't see the write tools at all.
+connected, from a session that passed MFA (or an SSO sign-in whose connector trusts the provider's
+MFA). A read-only token or app doesn't see the write tools at all.
 
 ### Confirmation
 

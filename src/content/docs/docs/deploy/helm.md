@@ -75,6 +75,16 @@ on upgrade.
   keep three times `broker.streamMaxBytes` inside it.
 - **`broker.replicas`**: `3` (streams replicated three ways, one pod per zone) or `1` (no
   failover). `2` is refused.
+- **`broker.hostSpread`** (on by default): one broker per node, since two brokers on one node lose
+  quorum with it. Brokers request a full CPU each (`broker.resources`). A broker that stopped
+  uncleanly rebuilds its streams before it is ready; `broker.startupSeconds` (1800) allows for
+  that before it is restarted.
+- **`api.requestGraceSeconds`** (180): a stopping `api` pod lets running queries finish this long,
+  after flushing its buffered rows, so rollouts and scale-downs don't cut Logs queries off. The
+  chart sets the pod's termination grace to match, and the API autoscaler waits
+  `api.autoscaling.scaleDownStabilizationSeconds` (600) before removing a replica.
+- **`querier.warmWaitSeconds`** (300): a querier joining running ones warms its cache before it
+  takes queries, and the rollout waits for it. `querier.hostSpread` prefers one querier per node.
 - **`config.trustedProxies`**: your load balancer's CIDRs, so client IPs are real.
 - **`api.autoscaling`** and **`querier.autoscaling`**: HPA on CPU. The HPA target is a share of
   the CPU request, which is 500m for `api` by default since chart 0.2.0 (`api.resources`; at 250m it flapped
