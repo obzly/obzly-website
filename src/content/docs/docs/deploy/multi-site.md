@@ -53,8 +53,14 @@ Site's root admin stays `admin`. The two break-glass accounts can't shadow each 
 :::
 
 - When a central user first opens a Site, they are matched to an existing local account **by
-  email** (`CONTROL_PLANE_LINK_BY_EMAIL`, on by default). Otherwise a new member account without
-  a password is created on the Site.
+  email** (`CONTROL_PLANE_LINK_BY_EMAIL`, on by default), but only when the control plane has
+  verified that email. Otherwise a new member account without a password is created on the Site.
+  An unverified email that matches a local account is refused (403): remove the local account on
+  the Site, or re-invite the email on the control plane.
+- A project's **Members** page on a control plane adds people the Site already knows. For anyone
+  else it points you to inviting them on the control plane (**Users**, then **Sites → Access**).
+  People added earlier from the Members page sign in centrally, and their first sign-in
+  activates them.
 - A Site's root admin is never linked. A central account must therefore not share its email with a
   Site's root admin: the Site refuses it, and the control plane shows that refusal.
 - `superadmin` itself can't be used **on** a Site. Onboard everyone else from the control plane's

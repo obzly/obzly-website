@@ -7,7 +7,7 @@ description: What a Docker or Kubernetes installation of Obzly needs - hosts, ve
 
 Obzly runs as one image, `ghcr.io/obzly/obzly`, next to Postgres and Valkey. On Docker it starts
 as a single container on one host; on Kubernetes the Helm chart runs each role as its own tier.
-This page lists what each needs, using the defaults that ship with Obzly v1.2.0.
+This page lists what each needs, using the defaults that ship with Obzly v1.2.4.
 
 ## At a glance
 
@@ -15,7 +15,7 @@ This page lists what each needs, using the defaults that ship with Obzly v1.2.0.
 | --- | --- | --- | --- | --- | --- |
 | [Quick install](/docs/getting-started/quick-install/) or [Docker Compose](/docs/getting-started/docker-compose/), one container | 1 Linux host | 2 cores | 4 GB | 20 GB, plus retention | Nothing: Postgres and Valkey run beside it |
 | [Docker](/docs/deploy/docker/), every role split out | 1 Linux host | 4 cores suggested | 16 GB suggested | Object storage, plus local caches | Nothing: the example includes MinIO |
-| [Helm](/docs/deploy/helm/), `ha` mode (default) | 3 nodes suggested | 2.9 vCPU requested | 5.6 GiB requested | 150 GiB of volumes | Postgres, object storage |
+| [Helm](/docs/deploy/helm/), `ha` mode (default) | 3 nodes suggested | 5.2 vCPU requested | 5.6 GiB requested | 150 GiB of volumes | Postgres, object storage |
 | [Helm](/docs/deploy/helm/), `single` mode | 1 node | 0.3 vCPU requested | 0.6 GiB requested | 20 GiB volume | Postgres |
 | [Helm](/docs/deploy/helm/), `control-plane` mode | 1 node or more | 0.55 vCPU requested | 0.6 GiB requested | None | Postgres |
 
@@ -110,15 +110,16 @@ The default. Each tier is its own Deployment or StatefulSet; these are the chart
 
 | Tier | Replicas | CPU request / limit | Memory request / limit | Disk per pod |
 | --- | --- | --- | --- | --- |
-| `broker` | 3 | 250m / none | 512 MiB / 2 GiB | 50 GiB volume |
+| `broker` | 3 | 1 / none | 512 MiB / 2 GiB | 50 GiB volume |
 | `api` | 2 | 500m / 2 | 512 MiB / 2 GiB | Up to 20 GiB `emptyDir` |
 | `worker` | 1 | 100m / 1 | 1 GiB / 3 GiB | Up to 10 GiB `emptyDir` |
 | `querier` | 2 | 500m / 2 | 1 GiB / 2 GiB | Up to 20 GiB `emptyDir`, or a 40 GiB volume with `querier.persistence` |
 | `valkey` | 1 | 50m / 250m | 64 MiB / 256 MiB | None |
-| **Total** | 9 pods | **2.9 vCPU** requested | **5.6 GiB** requested, 17.3 GiB at the limits | **150 GiB** of volumes, up to 90 GiB of node disk |
+| **Total** | 9 pods | **5.2 vCPU** requested | **5.6 GiB** requested, 17.3 GiB at the limits | **150 GiB** of volumes, up to 90 GiB of node disk |
 
-Three nodes of **2 vCPU and 8 GiB** each fit these defaults with room for system pods, and give
-each broker its own node. The `emptyDir` sizes are caps, not reservations, but node disks need
+Three nodes of **4 vCPU and 8 GiB** each fit these defaults with room for system pods. Brokers
+request a full CPU each, because a starved broker misses heartbeats and stalls ingest, and they
+spread one per node (`broker.hostSpread`), so run at least three nodes for three brokers. The `emptyDir` sizes are caps, not reservations, but node disks need
 room for them: a pod that grows past its cap is evicted.
 
 Brokers keep about an hour of ingest. Size `broker.storage.size` for that, and keep the three
@@ -217,7 +218,7 @@ Run a component on them only if losing a pod loses nothing.
 | --- | --- | --- |
 | `querier` | **Yes**, the best fit | Stateless: its cache is an `emptyDir`. A search whose executor disappears is retried on another one within seconds. A replacement starts with a cold cache. Leave `querier.persistence` off on Spot: a volume ties the pod to one zone, so it can't follow a replacement node. |
 | `worker` | **Yes** | Brokers hand unfinished batches to the next worker, and its writes are safe to repeat, so a reclaimed worker loses nothing. |
-| `api` | **Yes, with an on-demand share** | It acknowledges a batch only after the brokers hold it, and it drains on shutdown: readiness fails at once and it keeps serving for `api.drainSeconds`. Keep about a third of the replicas on on-demand nodes, so one wave of reclaims can't take them all. Collectors retry the `503`s in between. |
+| `api` | **Yes, with an on-demand share** | It acknowledges a batch only after the brokers hold it, and it drains on shutdown: readiness fails at once, it keeps serving for `api.drainSeconds`, then lets running queries finish for up to `api.requestGraceSeconds` (180 s). Keep about a third of the replicas on on-demand nodes, so one wave of reclaims can't take them all. Collectors retry the `503`s in between. |
 | Control plane | **Yes, with one on-demand replica** | Stateless, but every request to every Site passes through it. |
 | Synthetics probe | **Yes, with two or more instances** | A group's monitors move to the other instances within a minute. |
 | `broker` | **No**, on-demand only | Holds acknowledged batches that aren't written yet, and the cluster's consensus state. Pin it with `broker.nodeSelector`, for example `karpenter.sh/capacity-type: on-demand`. |

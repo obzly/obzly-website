@@ -38,16 +38,20 @@ and notification channels (see [below](#email-and-notification-channels)).
 | `PUBLIC_URL` | from the request | The browser-facing origin, for example `https://obzly.harborline.example`. Used for OAuth metadata and tokens for MCP clients. **Required on a control plane**, where it is also the `iss` of every assertion it signs |
 | `TRUSTED_PROXIES` | none | CIDRs of load balancers whose `X-Forwarded-For` is trusted. Set it behind any proxy |
 | `SHUTDOWN_DRAIN_SECONDS` | `0` | Seconds an HTTP replica keeps serving after SIGTERM with readiness failing. Use `15` behind a load balancer |
+| `SHUTDOWN_REQUEST_GRACE_SECONDS` | `180` | Then, after flushing its buffered rows, how long a stopping replica lets running requests finish (a Logs query runs up to 170 s). Set the pod's termination grace above drain + this + 45 s, for example 240 |
 | `SELF_TRACING_SAMPLE_RATE` | `0.01` | Fraction of the replica's own requests and background passes traced into the system project. `0` turns it off |
 | `WEBSITE_URL` | empty | Product website linked from the UI |
 | `APP_VERSION` | `dev` | Set by the image build. Shown in Settings → Updates and Site info |
+| `MCP_WRITE_ENABLED` | `false` | Whether [MCP](/docs/how-to/mcp/#write-tools) clients can be given write access (create and end silences, create dashboards, add panels). While `false`, every access token and connected app is read-only, including ones granted write access earlier, and the option isn't offered |
 | `UPDATE_CHECK` | `true` | **Obzly settings → Updates** asks GitHub for the latest Obzly release (an anonymous request, cached 6 hours). `false` turns it off, for example on an air-gapped deployment |
 | `API_MAX_BODY_MB` | `5` | Largest request body on `/api/v1` routes. Log receiving, OTLP and remote write keep their own limits |
 | `BACKEND_ROOT_PATH` | working directory | Where `migrations/` is found |
 
 ## Valkey
 
-Valkey holds caches, rate limits and leases only. Nothing in it needs a backup.
+Valkey holds caches, rate limits and leases only. Nothing in it needs a backup. Ingest keeps going
+while Valkey is unreachable: calls give up after 300 ms, projects and API keys a replica resolved in
+the last 30 seconds come from its memory, and workers keep the shards they hold.
 
 | Variable | Default | Description |
 | --- | --- | --- |
@@ -77,19 +81,26 @@ Valkey holds caches, rate limits and leases only. Nothing in it needs a backup.
 | `INGEST_STREAM_MAX_BYTES` | 10 GiB | Each signal's buffer. When it is full, ingest answers `429` / `RESOURCE_EXHAUSTED`. All three signals' buffers must fit the broker volume |
 | `INGEST_L0_TARGET_BYTES` | 64 MiB | A worker writes a project's first-level segment once this much is buffered... |
 | `INGEST_L0_MAX_AGE` | `1h` (at least `5m`) | ...or once the oldest batch is this old. Buffered rows are searchable in the meantime |
+| `INGEST_SHARD_BALANCE` | `load` | How workers share the ingest shards. `load` spreads each signal's load across workers in proportion to their CPU, moving busy shards to workers with room; `count` gives each worker an even number of shards |
+| `INGEST_LANES` | `auto` | `auto` gives a project busier than half a worker more lanes, so several workers write it, and fewer once it quietens (needs `INGEST_SHARD_BALANCE=load`). `off` keeps every project on one shard |
+| `INGEST_MAX_LANES` | `8` | The most lanes one project gets per signal (1 to 64) |
 
 ## Queries and executors
 
 | Variable | Default | Description |
 | --- | --- | --- |
 | `QUERY_MAX_SCAN_GB` | `100` | The most stored data (GiB) one user query may read. A query over it is refused before reading anything. `0` turns the limit off |
+| `QUERY_MEMORY_FRACTION` | `0.6` | The share of the container's memory limit that SQL-mode queries (and the AI usage pages and web analytics) may use at once. A query gets what is free up to its cap and spills past it; with under 256 MB free it waits up to 10 s, then answers `429`. `0` turns the gate off |
+| `GOMEMLIMIT` | managed | Go's soft memory limit. Unset, Obzly keeps it at 90% of the container minus what DuckDB holds; setting it turns that off |
 | `QUERIER_TOKEN` | empty | Shared by `api` and `querier` replicas for the executors' result listener |
 | `QUERIER_GRPC_ADDR` | `:4319` | An executor's result listener. Internal only |
 | `QUERIER_ADVERTISE_ADDR` | hostname + port | How `api` replicas reach the executor (the pod IP on Kubernetes) |
 | `QUERIER_CONCURRENCY` | CPU count | Query fragments an executor runs at once |
 | `QUERIER_SPILL_MAX_SIZE` | `8GB` | The most disk an executor's spill files may use. They share the querier volume with the segment cache, so a search that needs more fails instead of filling the disk. Leftover spill files are removed at start |
 | `QUERIER_WARM_HOURS` | `24` | On start, an executor downloads its share of this many hours of segments into its cache (up to half of `COLD_CACHE_MAX_SIZE_MB`), and from then on each segment it owns as it is uploaded. `0` turns both off |
+| `QUERIER_WARM_WAIT_SECONDS` | `300` | An executor that starts while others are running (a rolling update) warms its share before it takes queries, for at most this long, so the rollout waits for it while the others serve. `0` joins at once |
 | `QUERY_CACHE_TTL_HOURS` | `24` | Histograms and dashboard series keep each finished hour's counts in Valkey this long, so repeating a query only scans what changed. `0` turns it off |
+| `METRICS_PARTIALS_1M_DAYS` | `7` | Days of 1-minute metric partials workers build and keep. They answer PromQL at a 1-minute step without reading samples and take about 75% of the samples' size. Older hours keep 5-minute partials. `0` builds none and drops existing ones. Set it on `worker` and `api` replicas alike |
 | `LOG_CONTEXT_DEFAULT_FIELDS` | empty | Comma-separated fields added to the default scope of "Show logs around" (the log's cluster, namespace, deployment/statefulset/daemonset/job, container and service), for example `team` |
 | `QUERY_PARTIAL_DOWNLOADS` | `true` | Read only the columns a query needs from a large cold segment (ranged reads into a sparse cache file) instead of downloading the whole segment |
 | `QUERY_CACHE_DELAY_SECONDS` | `300` | Time partitions ending within this many seconds of now are never cached, because rows are still arriving for them |
@@ -132,7 +143,7 @@ Both are set up in **Obzly settings → Notifications & alerting**, not in the e
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `INVENTORY_RETENTION_DAYS` | `30` | An asset not seen for this many days is dropped from [Infrastructure](/docs/how-to/infrastructure/). Terminated pods and containers go after 7 days |
+| `INVENTORY_RETENTION_DAYS` | `30` | An asset not seen for this many days is dropped from [Infrastructure](/docs/how-to/infrastructure/). Terminated pods and containers go after 24 hours, and deleted workloads after 7 days |
 | `INVENTORY_MAX_ASSETS_PER_PROJECT` | `50000` | Past this many assets in a project, the least recently seen are dropped, with a warning in the worker log |
 
 ## Web analytics

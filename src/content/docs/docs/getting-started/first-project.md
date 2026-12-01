@@ -33,8 +33,8 @@ your team. Besides its own IDs and keys, each project has its own:
 ## API keys and usage tracking
 
 Every key shows when it was last used. A dedicated view lists keys that have gone unused for 7 or
-more days, so you can clean them up in bulk. Deleting keys, one or many, requires an MFA
-confirmation for any user who has MFA enabled.
+more days, so you can clean them up in bulk. Deleting keys, one or many, asks for an MFA
+code.
 
 The **Data Sources** catalog creates a fresh, dedicated API key for each generated Collector
 config, so each source can be revoked on its own. See [Data sources](/docs/reference/data-sources/).
@@ -59,16 +59,13 @@ To bring users in from your identity provider instead of inviting them one by on
 
 ## Multi-factor authentication
 
-TOTP MFA (Google Authenticator, Authy, 1Password and similar) is **required for admin accounts** and,
-by default, **optional for members**. An admin without MFA is asked to set it up at their next
-sign-in and can't skip it. Members turn it on or off from their profile, unless an admin turns on
-**Require MFA for everyone** in **Obzly settings → Identity & access** (see
+TOTP MFA (Google Authenticator, Authy, 1Password and similar) is **required for every account**.
+Anyone without it is asked to set it up at their next sign-in and can't skip it (see
 [SSO & SCIM](/docs/how-to/sso-scim/#multi-factor-authentication)).
 
 If someone loses their authenticator, any admin can reset their MFA from the **Users** page
 (**Reset MFA**), including another admin's. If no admin can, use the
 [command-line reset](/docs/getting-started/quick-install/#reset-mfa-for-a-lost-authenticator).
 
-SSO users signing in through a connector with **Provider enforces MFA** turned on (the default)
-skip Obzly's own authenticator step, because the identity provider already required a second
-factor.
+SSO users can skip Obzly's own authenticator step when their connector trusts the identity
+provider's MFA (see [SSO and MFA](/docs/how-to/sso-scim/#sso-and-mfa)).

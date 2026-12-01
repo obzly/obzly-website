@@ -149,6 +149,11 @@ The **Patterns** tab groups messages by their shape (pattern) over **1h**, **3h*
 - **Patterns:** each pattern with its trend, count, share and first seen. Use **Find a pattern**
   and **Show** to filter.
 
+Generated IDs, names, emails, pod suffixes, quoted and JSON values, and access log paths don't
+make a pattern each, so an access log has one pattern per method and status class. For a week after an upgrade regroups patterns, **New**
+and **Dropping** (and the Anomalies badge and log pattern alerts) leave out the patterns that
+changed, and the tab says so.
+
 Select a pattern to see a sample line, the services, pods and versions it comes from, and when it
 was first seen. Then:
 
@@ -196,7 +201,11 @@ matching lines.
   the raw logs, so a long range can be refused as too large.
 - **Colour by:** **Error share**, **Warn + error** or **Change vs yesterday**.
 
-Tile size is log volume. Up to 10 groups with 10 tiles each are shown. Click a tile for its error
+- **View:** **Honeycomb** (the default), one hexagon per workload, host or service, sized by log
+  volume within its group, worst first; or **Treemap**, where smaller tiles in a group roll into
+  one that you click to zoom in. Your choice is remembered.
+
+Tile size is log volume, and up to 150 tiles are shown. Click a tile for its error
 share, change against yesterday and top error patterns, then **Open logs**,
 **Open in Infrastructure** or **Explain errors** (the same explanation as
 [Explain this spike](#explain-this-spike)).

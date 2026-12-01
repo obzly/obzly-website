@@ -31,14 +31,17 @@ curl -X POST "https://obzly.harborline.example/api/v1/users/signin" \
   -d '{"email": "ops@harborline.example", "password": "YOUR_PASSWORD"}'
 ```
 
-The response carries `token`. If the account has MFA, the response instead has
-`mfaRequired: true` and an `mfaToken`. Complete the sign-in with a current authenticator code:
+Every account uses MFA, so instead of `token` the response has `mfaRequired: true` and an
+`mfaToken`. Complete the sign-in with a current authenticator code:
 
 ```bash
 curl -X POST "https://obzly.harborline.example/api/v1/users/mfa/login-verify" \
   -H "Content-Type: application/json" \
   -d '{"mfaToken": "MFA_TOKEN_FROM_SIGNIN", "code": "123456"}'
 ```
+
+An account that hasn't set up MFA yet gets `mfaSetupRequired: true` instead: sign in to the UI
+once and set it up.
 
 You can query any project you are a member of. Global admins can query every project. The
 project ID always comes from the URL path, never the request body.

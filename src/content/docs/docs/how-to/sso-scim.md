@@ -8,7 +8,7 @@ Obzly has three identity features that work together:
 
 - **Federated SSO** through any OpenID Connect provider (AWS Cognito, Google Workspace,
   Microsoft Entra ID or any standard OIDC provider), with IdP groups mapped to project roles.
-- **TOTP MFA**, required for admins and, by default, optional for members.
+- **TOTP MFA**, required for every account.
 - **SCIM 2.0** provisioning of users and groups from Okta or Microsoft Entra ID.
 
 SSO connectors, group mappings, MFA and SCIM tokens are all configured in the UI. The only
@@ -39,7 +39,7 @@ section and choose **Add Connector**.
    | Groups claim | The ID-token claim listing the user's groups, used for [group mapping](#map-idp-groups-to-roles). Leave blank to manage access by hand |
    | Button Label | The text on the sign-in button, for example "Continue with Cognito" |
    | Require verified email | On by default. See below |
-   | Provider enforces MFA | On by default. See [MFA](#multi-factor-authentication) |
+   | Trust the provider's MFA | **Always use Obzly's MFA** (the default), **When the provider reports it** or **Always trust the provider**. See [SSO and MFA](#sso-and-mfa) |
    | Enabled | Shows the button on the sign-in page |
 
 3. Save. Obzly runs OIDC discovery against the issuer right away, so a wrong issuer URL fails on
@@ -121,24 +121,28 @@ Obzly supports TOTP authenticator apps such as Google Authenticator, Authy and 1
 policy is in **Obzly settings → Identity & access**, which also shows how many admins and users
 have MFA set up.
 
-- **Admins must use MFA.** An admin without MFA is asked to set it up at their next sign-in, and
-  an already signed-in admin is blocked from everything else until they do. It can't be skipped
-  or turned off.
-- **Members can choose**, unless **Require MFA for everyone** is on. Members turn MFA on or off
-  for themselves on their profile.
-- **Require MFA for everyone** (off by default) makes MFA mandatory for every account. Users
-  without it set it up at their next sign-in. A change reaches every replica within 15 seconds.
+- **MFA is required for every account**, admins, Members and Viewers alike. Someone without MFA
+  is asked to set it up at their next sign-in, and a session without MFA reaches only the MFA
+  setup screen. It can't be skipped or turned off. API keys are not affected.
 - **Each code works once.** A code that has been accepted can't be replayed, and neither can an
   older one.
 - **Sensitive actions ask again.** Deleting API keys and creating MCP tokens ask for a current
-  code when you have MFA on.
+  code.
 
 ### SSO and MFA
 
-With **Provider enforces MFA** on (the default), users signing in through that connector are not
-asked for an Obzly code, and admins are not asked to set one up, because the identity provider
-already required a second factor. Turn it off if your provider doesn't require MFA for everyone
-who can sign in through it. Password sign-ins to the same account still need Obzly MFA.
+Each connector's **Trust the provider's MFA** setting decides whether a sign-in through it also
+needs an Obzly code:
+
+| Setting | Obzly asks for its own code |
+| --- | --- |
+| **Always use Obzly's MFA** (default) | On every sign-in through the connector |
+| **When the provider reports it** | Unless the ID token's `amr` claim shows a second factor (`mfa`, `otp`, `hwk`, `swk`, `sms`, `fido` or `email_otp`). Many providers send it only when configured to |
+| **Always trust the provider** | Never. Choose it only when the provider requires MFA for everyone who can sign in through it; the form shows a warning |
+
+When Obzly does ask after an SSO sign-in, the MFA screen says why. Amazon Cognito reports MFA in
+`amr` only with managed login and MFA configured, and users federated through it show `fed`.
+Password sign-ins to the same account always need Obzly MFA.
 
 ### Reset a lost authenticator
 

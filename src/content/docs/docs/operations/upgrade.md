@@ -33,6 +33,49 @@ Warnings don't block an upgrade:
 
 ## Releases that need action
 
+- **v1.2.4** (ingest that loses and duplicates nothing across failures, trace and metric views
+  from rollups, MFA for every account): upgrade the Sites, then the control plane **right after**.
+  - **Migrations:** nine, all additive.
+  - **Between the two steps** an upgraded Site refuses Members without MFA who come through the
+    older control plane, and a first central sign-in that would link to a local account with the
+    same email (403), because the older control plane doesn't send `email_verified`.
+  - **MFA is required for every role** and can't be turned off. Tell users before upgrading: anyone
+    without MFA sets it up at their next sign-in. SSO sign-ins through a connector that trusts the
+    provider's MFA still don't ask. API keys are unaffected.
+  - **Verified emails:** existing users count as verified when they are the root admin, have no
+    password, or completed an invite. A central user with an unverified email gets that 403 on a
+    Site that already holds a local account with the email: remove the local account on the Site,
+    or re-invite the email on the control plane.
+  - **MCP write access is off by default.** Set `MCP_WRITE_ENABLED=true` on the server that serves
+    `/mcp` to turn it back on; earlier grants then work again. See [MCP](/docs/how-to/mcp/#write-tools).
+  - **Ingest:** a batch over a project's logs-per-second limit now gets `429` with `Retry-After`
+    instead of a partial success, so senders retry it. New projects start at 5,000 lines/s; raise
+    the limit of a project that catches up slowly after an outage. A failed API key or project
+    lookup answers `503`, which senders retry.
+  - **Backfill:** workers build span rollups and metric partials for existing data in the
+    background. Until then, 30-day trace views can answer `422` or `408`. The 1-minute metric
+    partials take about 75% of the raw samples' size for `METRICS_PARTIALS_1M_DAYS` days (default 7).
+  - **Brokers** request a full CPU and spread one per node (`broker.hostSpread`). With your own
+    manifests, copy the CPU request and the hostname spread from `deploy/kubernetes/eks/ha`.
+  - **Changed responses:** trace, metric and service-map views out of time answer `408` (was 400),
+    and a Prometheus API timeout answers `503` (was 422).
+- **v1.2.3** (message patterns version 2, smaller log rollups, safer API shutdown): upgrade the
+  Sites, then the control plane.
+  - **Migrations:** two, additive.
+  - **Patterns:** generated IDs, names, emails and pod suffixes no longer make a pattern each. A
+    pattern the new rules don't change keeps its hash. For 7 days, Patterns, Anomalies and log
+    pattern alerts leave regrouped patterns out of *new* and *dropped*.
+  - **Rollups:** workers build the new per-minute and per-hour log rollups for existing segments in
+    the background over a few hours. Volume & noise, Patterns and Health map get faster as they do.
+  - **Shutdown:** a stopping API replica lets running queries finish for up to
+    `SHUTDOWN_REQUEST_GRACE_SECONDS` (180). The Helm chart gives API pods a 240-second termination
+    grace period; with your own manifests, set `terminationGracePeriodSeconds: 240`.
+- **v1.2.2** (Synthetics honeycomb, SSO MFA trust, Infrastructure paging): upgrade the Sites, the
+  control plane, then the probes.
+  - **Migration:** one, additive. Connectors that trusted the provider's MFA become **When the
+    provider reports it**, so sign-ins behave as before. See [SSO and MFA](/docs/how-to/sso-scim/#sso-and-mfa).
+  - **Infrastructure API:** `GET /inventory/assets` pages and sorts on the Site; an unknown `sort` or
+    `order` is a `400`.
 - **v1.2.1** (fixes, SQL dashboard panels, Logs SQL alert rules, ingestion status tile): upgrade
   the Sites, the control plane, then the probes.
   - **Migration:** one, additive: alert rules accept the Logs SQL source. Before rolling back to
