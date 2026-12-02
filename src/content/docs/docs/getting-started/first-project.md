@@ -30,6 +30,15 @@ your team. Besides its own IDs and keys, each project has its own:
 
 ## API keys and usage tracking
 
+Every API key can send data. Two scopes are opt-in when you create or edit a key:
+
+- **Read metrics and traces**: reads the project's metrics and traces through the
+  [PromQL and Jaeger APIs](/docs/how-to/grafana-promql/), for example from Grafana. Use a
+  dedicated key, not a collector's.
+- **Cloud data**: lets a [cloud connection](/docs/how-to/cloud-cost-posture/)'s probe post cost,
+  advice and posture data. Only for the key a cloud connection uses. Keys from before v1.2.5 keep
+  it; untick it on keys that aren't probe keys.
+
 Every key shows when it was last used. A dedicated view lists keys that have gone unused for 7 or
 more days, so you can clean them up in bulk. Deleting keys, one or many, asks for an MFA
 code.
@@ -46,8 +55,13 @@ config, so each source can be revoked on its own. See [Data sources](/docs/refer
   logs** and can export it as CSV.
 
 When you invite a new user, they get an email with a sign-up link if
-[email is set up](/docs/how-to/alerts/#1-set-up-email) in Obzly settings. The link works once.
-Without email, you are shown the invite link to pass on yourself.
+[email is set up](/docs/how-to/alerts/#1-set-up-email) in Obzly settings and
+[`PUBLIC_URL`](/docs/reference/configuration/#core) is set; invite links are built only from it.
+The link works once. Otherwise you are shown the invite link to pass on yourself.
+
+Organization owners and admins manage the teams of their organization, but adding new people to
+an organization takes a global admin or SCIM. On a standalone install, an organization admin can
+give a team a role only on projects they manage themselves.
 
 The **Users** page shows each user's **Last login** and **Last active** time, or **Never**, so you can
 spot accounts nobody uses.

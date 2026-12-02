@@ -5,7 +5,7 @@ description: Point a Grafana Prometheus datasource at Obzly, push metrics with P
 
 Obzly stores metrics from OTLP and from Prometheus remote-write, and serves them through a
 Prometheus-compatible HTTP query API. An existing Grafana Prometheus datasource, and most
-dashboards built on one, work against Obzly by changing the datasource URL and adding an API key.
+dashboards built on one, work against Obzly by changing the datasource URL and adding a read key.
 
 ## The PromQL API
 
@@ -26,9 +26,21 @@ Under it, Obzly serves the standard Prometheus HTTP API paths:
 | `/api/v1/label/<name>/values` | `GET` |
 | `/api/v1/status/buildinfo` | `GET` (a fixed stub some clients probe when a datasource is saved) |
 
-Authenticate with an API key **of that project**, either in the `X-API-Key` header or, for
-clients that can only add query parameters, as `?api_key=`. Your user session does not work
-here. Create keys on the project's **API Keys** page.
+Authenticate with one of:
+
+- **An API key of that project with the Read metrics and traces scope.** Create a dedicated one on
+  the project's **API Keys** page and tick **Read metrics and traces**. Send it in the
+  `X-API-Key` header, as `?api_key=` for clients that can only add query parameters, or as
+  `Authorization: Bearer`. On a Site behind a control plane, this is the only option.
+- **A personal access token** (Profile → AI assistant access), as `Authorization: Bearer` or the
+  basic auth password. It reads what your account can read, limited to the projects you picked
+  for the token.
+
+:::caution[Ingest keys can't read]
+Since v1.2.5, keys without the **Read metrics and traces** scope only send data: a Grafana
+datasource or script reading with one gets `401`. Give it a read-scoped key, ideally not the key
+your collectors use.
+:::
 
 Try it with curl:
 
@@ -50,7 +62,8 @@ Responses follow the documented Prometheus JSON shape (`status`, `data.resultTyp
    https://obzly.harborline.example/api/v1/metrics/YOUR_PROJECT_ID
    ```
 
-3. Under custom HTTP headers, add header `X-API-Key` with your project API key as the value.
+3. Under custom HTTP headers, add header `X-API-Key` with a project API key that has the **Read
+   metrics and traces** scope.
 4. Save and test. Grafana's Explore view and Prometheus-based panels now query Obzly.
 
 Use one datasource per project. A key from another project is rejected.
@@ -69,7 +82,7 @@ datasource can use. Set its URL to:
 https://obzly.harborline.example/api/v1/jaeger/YOUR_PROJECT_ID
 ```
 
-It takes the same `X-API-Key` header or `?api_key=` parameter. Search filters by service,
+It takes the same read-scoped key or personal access token. Search filters by service,
 operation, duration and errors. Jaeger's `tags` filter is ignored.
 
 ## Ingest with Prometheus remote-write
@@ -96,7 +109,8 @@ Things to know:
 - **Remote Write 1.0 only.** Obzly takes the snappy-compressed protobuf format that Prometheus,
   Grafana Agent and the OTel Collector's remote-write exporter send by default. A request marked
   as Remote Write 2.0 is rejected with HTTP 415 and a clear message.
-- **No basic auth.** Use a Bearer token or the `X-API-Key` header.
+- **No basic auth.** Use a Bearer token or the `X-API-Key` header. Any project key can send
+  data; the read scope isn't needed for remote write.
 - **Retries.** When the ingest buffer is full or unavailable, Obzly answers 503, which Prometheus
   always retries.
 - **Metric types** come from the request's metadata when present. Otherwise names ending in

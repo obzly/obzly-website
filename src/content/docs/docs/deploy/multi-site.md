@@ -62,7 +62,9 @@ Site's root admin stays `admin`. The two break-glass accounts can't shadow each 
 - A Site's root admin is never linked. A central account must therefore not share its email with a
   Site's root admin: the Site refuses it, and the control plane shows that refusal.
 - `superadmin` itself can't be used **on** a Site. Onboard everyone else from the control plane's
-  **Users → Invite user**, or through SSO.
+  **Users → Invite user**, or through SSO. Invite emails need `PUBLIC_URL` on the control plane;
+  without it you get the link to pass on yourself.
+- Only the root admin can give a team a Site-wide admin role or change a Site's address.
 - MFA is enforced once, on the control plane; Sites don't ask again for those sessions.
 
 Password and MFA resets work the same way as on a single install, but each role only manages its

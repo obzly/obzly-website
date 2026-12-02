@@ -46,8 +46,10 @@ curl -fsSL https://github.com/obzly/obzly/releases/latest/download/install.sh | 
 
 The script:
 
-1. downloads `obzly-probe_linux_<arch>` and `checksums.txt` from the release and refuses to install
-   on a checksum mismatch;
+1. downloads `obzly-probe_linux_<arch>`, `obzly-probe.service` and `checksums.txt` from the release
+   and refuses to install either file on a checksum mismatch. When `cosign` is on the `PATH`, it
+   also verifies the signature of `checksums.txt` (set `OBZLY_PROBE_SKIP_SIGNATURE=1` to install a
+   release older than v1.2.5);
 2. installs the binary as `/usr/local/bin/obzly-probe` and creates an `obzly-probe` system user;
 3. writes the URL and token to `/etc/obzly-probe.env` (mode `0600`);
 4. installs `obzly-probe.service`, then enables and starts it.
@@ -79,7 +81,7 @@ docker run -d --name obzly-probe --restart unless-stopped \
   -e OBZLY_PROBE_INSTANCE=edge-north-1 \
   -e OBZLY_PROBE_HEALTH_ADDR=:8080 \
   -v obzly-probe:/var/lib/obzly-probe \
-  ghcr.io/obzly/obzly-probe:v1.2.4
+  ghcr.io/obzly/obzly-probe:v1.2.5
 ```
 
 The image is distroless and runs as a non-root user. Images are tagged `v<version>`; use the same

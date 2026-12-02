@@ -119,8 +119,9 @@ Reading days of raw access logs for every view would be slow, so Web analytics k
   referrer, browser, country and so on, per source and host. Each list keeps the hour's busiest
   rows (100 for most lists).
 - The **current hour**, and any recent hour not summarised yet, is read from the raw logs when you
-  open the report. With **Live** on, the current hour refreshes every 30 seconds. Viewers share
-  the same live read for 30 seconds. If the live part can't be read within 20 seconds, the report
+  open the report. Auto refresh is off until you turn it on and pick an interval (30 s,
+  1 min, 5 min or 15 min); **Refresh** reloads the report once. A refresh never restarts a report
+  that is still building. Viewers share the same live read for 30 seconds. If the live part can't be read within 20 seconds, the report
   still shows the stored hours and marks the live part as partial.
 - A range merges the stored hours with the live part, so 7 or 30 days load about as fast as one
   hour. Past a few days, whole days are read instead of hours.

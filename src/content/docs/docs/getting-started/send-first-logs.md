@@ -43,6 +43,11 @@ send logs, traces and metrics with no Obzly-specific library. Authenticate with 
 | OTLP/HTTP | `http://localhost:4005/v1/logs`, `/v1/traces`, `/v1/metrics` (same port as the UI, `HTTP_PORT`) |
 | OTLP/gRPC | `localhost:4317` (`OTLP_GRPC_PORT`) |
 
+Each project accepts up to 200,000 metric samples and 50,000 spans per second by default
+(`INGEST_METRIC_SAMPLES_PER_SECOND`, `INGEST_SPANS_PER_SECOND`); over that, OTLP answers `429` with
+`Retry-After` and remote write `503`. Logs, spans and samples dated before the year 1700 or from
+2200 on are refused one by one (`INVALID_TIMESTAMP`), and counted on the Ingestion status card.
+
 For example, an OTel Collector exporter:
 
 ```yaml

@@ -31,8 +31,110 @@ Warnings don't block an upgrade:
 - broker replicas behind (roll brokers one at a time);
 - a failed integrity audit (run `reconcile`; see [Backup & restore](/docs/operations/backup-restore/)).
 
+## Upgrading to v1.2.5
+
+v1.2.5 adds long-running MCP queries, narrower MCP tokens, signed releases and fixes from a
+security review of the whole app. It has seven migrations, all run at startup, and no step deletes
+data. A few changes can break integrations, so read the list below first.
+
+### What can break
+
+| Change | Who is affected | What to do |
+| --- | --- | --- |
+| **Ingest keys can't read any more.** Reading metrics and traces needs a key with the **Read metrics and traces** scope, or a personal access token | Grafana Prometheus or Jaeger datasources, and scripts that read with a project API key. They get `401` | **Before upgrading**, create a dedicated key with **Read metrics and traces** and switch them to it. On a Site behind a control plane, only the key works. See [Grafana & PromQL](/docs/how-to/grafana-promql/) |
+| **New MCP tokens get the core tools only** | Assistants given a token created after the upgrade that use cost, posture, inventory, synthetics, dashboards, incidents, AI usage or web analytics tools | Pick those [toolsets](/docs/how-to/mcp/#token-scope-and-toolsets) when creating the token. Older tokens keep every tool |
+| **MCP response shapes** | Your own MCP clients or scripts | `list_traces` and `get_correlation_session` return a new shape; `get_trace` pages its spans and needs `detail: "full"` for attributes and events; `service_errors` refuses windows over 31 days; `search_logs` returns `totalMatches: null` unless called with `countTotal: true`. Old argument names are still accepted |
+| **Invite emails need `PUBLIC_URL`** | Installs without `PUBLIC_URL` | Set it, or share the invite link the dialog shows |
+| **SMTP relays on loopback** follow the egress policy | A relay on `127.0.0.1` or another non-public address | Add its CIDR to `ALERT_EGRESS_ALLOWLIST` |
+| **AWS cost export prefix is required** | Cost connections with an export bucket but no prefix | They keep scanning, but saving the connection or updating its stack needs the export's prefix |
+| **SSO-only accounts' tokens** stop after 30 days without an SSO sign-in | People who sign in only through SSO and use personal tokens or MCP apps | Nothing at upgrade: the 30 days count from the upgrade. A sign-in through SSO brings tokens back (`SSO_TOKEN_SIGN_IN_MAX_AGE_DAYS`, `0` turns it off) |
+| **Roles** | Organization admins and project members | Organization owners and admins can no longer add new people to an organization (global admins or SCIM do). Cost budgets, cost and posture alerts and the project audit log need project admin. Only the root admin can give a team a Site-wide admin role |
+| **Ingest limits** | Senders with wrong clocks, and very busy projects | Logs, spans and samples dated before 1700 or from 2200 on are refused. Each project takes up to 200,000 metric samples and 50,000 spans per second; raise `INGEST_METRIC_SAMPLES_PER_SECOND` or `INGEST_SPANS_PER_SECOND` **before upgrading** if a project sends more, so its senders aren't held back |
+| **Web analytics auto refresh is off** | Anyone who kept the report open to watch it | Turn **Auto refresh** on and pick an interval |
+| **Helm: brokers start without `DATABASE_DSN`** | Releases that pin `image.tag` below the chart's own release | Don't pin an older image with chart 0.8.0; its brokers would exit |
+
+### Upgrade step by step
+
+1. **Back up.** Make sure Postgres point-in-time recovery is current, or take a `pg_dump`, and that
+   bucket versioning is on (see [Backup & restore](/docs/operations/backup-restore/)). Note your
+   current version, and on Helm the release revision (`helm history obzly -n obzly`), so you can
+   roll back.
+2. **Check readiness.** **Obzly settings → Updates** shows **Ready for the next version** for every
+   deployment.
+3. **Prepare the integrations** from the table above: read keys for Grafana and scripts,
+   `PUBLIC_URL`, `ALERT_EGRESS_ALLOWLIST` for a local SMTP relay, the AWS export prefix, and higher
+   span or sample limits if you need them.
+4. **Upgrade each Site.** With Helm, one `helm upgrade` with chart 0.8.0 rolls every tier
+   (brokers one at a time) and restarts the bundled Valkey once. With your own manifests, roll the
+   querier pods **right after** the api pods: api replicas use only
+   executors that prove they hold `QUERIER_TOKEN`, so until the queriers are upgraded, queries run
+   in the api process (slower, but correct). Ingest keeps going: api pods acknowledge a batch only
+   once the brokers hold it, and collectors retry the brief errors of a restart.
+5. **Upgrade the control plane** right after the Sites. A newer control plane in front of an older
+   Site falls back to synchronous MCP queries, so the order matters.
+6. **Upgrade the probes.** Their installer now checks `obzly-probe.service` against
+   `checksums.txt` too.
+7. **Verify.** **Updates** shows v1.2.5 and the schema up to date on every deployment. The
+   **Ingestion status** card on busy projects shows no new refused data. Grafana dashboards load.
+   `./main rotate-master-secret --status` shows one active key, available. Watch worker memory and
+   query latency for 20 minutes.
+
+### Docker Compose and VM installs
+
+Re-run the installer to upgrade a VM install. On an install from before v1.2.5 it also restarts
+Postgres and Valkey once, with Obzly stopped.
+
+With your own `docker-compose.yml`, pull and restart as usual, then run this once:
+
+```bash
+docker compose restart postgres valkey
+```
+
+Why: older images re-owned everything under `./obzly-data` at each start. Older Compose files keep
+Postgres and Valkey data in `./obzly-data/pgdata` and `./obzly-data/valkey-data`, so on Linux,
+Postgres could then fail with "Permission denied" until restarted. From v1.2.5 the image only
+touches its own data directory, so the old layout keeps working.
+
+Moving the directories out of `./obzly-data` is optional. Back up Postgres first, then, from the
+directory that holds `docker-compose.yml`:
+
+```bash
+docker compose exec postgres pg_dumpall -U postgres > obzly.sql
+docker compose down
+mv obzly-data/pgdata pgdata && mv obzly-data/valkey-data valkey-data
+```
+
+In `docker-compose.yml`, change `./obzly-data/pgdata` to `./pgdata` and `./obzly-data/valkey-data`
+to `./valkey-data`, then start again with `docker compose up -d`.
+
+New VM installs with ufw active bind ports 4005 and 4317 to `127.0.0.1` unless you open them.
+Existing `docker-compose.yml` files keep their bindings; the installer says when their ports are
+published on every interface. To keep one local, prefix it with `127.0.0.1:`.
+
+### After the upgrade, as separate steps
+
+None of these is needed, and each is safe to do later on its own:
+
+- **Broker TLS** (Helm `tls.broker.secretName`): restarts all brokers together and pauses ingest
+  for a minute or two. Do it only after the upgrade has finished. See
+  [Broker TLS](/docs/deploy/helm/#broker-tls).
+- **Master key outside the database** (`OBZLY_MASTER_KEY`) and rotation with
+  `./main rotate-master-secret`. Back up the key apart from the database first. Rolling back below
+  v1.2.5 is safe until the first rotation, not after. See the
+  [master key rotation runbook](https://github.com/obzly/obzly/blob/main/docs/runbooks/master-key-rotation.md).
+- **Narrow the AWS inventory role** from `ViewOnlyAccess` to the exact calls it makes. See
+  [Cloud connections](/docs/how-to/cloud-connections/).
+- **Untick Cloud data** on API keys that aren't cloud probe keys; keys from before v1.2.5 keep it.
+- **A bucket lifecycle rule** deleting `query-results/` after a day, as a backstop for MCP query
+  results (they are deleted after 30 minutes anyway).
+- **Narrow older MCP tokens** to the Sites, projects and toolsets they need.
+
 ## Releases that need action
 
+- **v1.2.5** (long-running MCP queries, MCP token scope and activity, security review fixes,
+  signed releases): see [Upgrading to v1.2.5](#upgrading-to-v125) for what can break and the steps.
+  Upgrade the Sites (querier pods right after api pods), then the control plane, then the probes.
+  Seven migrations, run at startup.
 - **v1.2.4** (ingest that loses and duplicates nothing across failures, trace and metric views
   from rollups, MFA for every account): upgrade the Sites, then the control plane **right after**.
   - **Migrations:** nine, all additive.
@@ -154,6 +256,10 @@ warning) and keep working, because migrations are additive: a release expands th
 cleanup comes a release later. The upgrade status refuses a rollback of two releases as a blocker; if
 you must go back further, restore Postgres instead (see
 [Backup & restore](/docs/operations/backup-restore/)).
+
+With Helm, roll back with `helm rollback`, which restores the previous chart together with its
+image, rather than pinning an older `image.tag` on the new chart. From v1.2.5, rolling back is safe
+until you first rotate the master key, not after.
 
 ## After
 

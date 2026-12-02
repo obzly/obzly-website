@@ -288,7 +288,8 @@ import Marketing from '../layouts/Marketing.astro';
 				<h2>Let your assistant read production</h2>
 				<ul>
 					<li><b>MCP server at /mcp</b>: Claude Code, Cursor, claude.ai and Claude Desktop can search logs, run SQL over them, inspect traces and service maps, run PromQL, and read alerts, incidents, dashboards, synthetics, inventory, web analytics, cost and posture.</li>
-					<li><b>Read-only by default</b>, with exactly the access your account has. Tokens work only on <code>/mcp</code>.</li>
+					<li><b>Read-only by default</b>, with at most the access your account has. Each token or connected app can be narrowed to some Sites, projects and toolsets, and every call it makes is listed in the audit log.</li>
+					<li><b>Long queries finish</b>: slow searches, SQL and insights run as query jobs for up to 10 minutes, and the assistant collects the result or runs SQL over it.</li>
 					<li><b>Optional write tools</b>: create or expire a silence, create a dashboard or add a panel. They are off until the server sets <code>MCP_WRITE_ENABLED=true</code>, then need the <code>mcp:write</code> scope, an MFA session and confirmation, and every call is audit-logged.</li>
 					<li><b>Browser sign-in</b> for claude.ai and Claude Desktop, with connected apps listed and revocable in your profile.</li>
 					<li><b>Multi-site aware</b>: one endpoint covers every Site you can access.</li>
@@ -326,6 +327,7 @@ import Marketing from '../layouts/Marketing.astro';
 					<li><b>Organizations, teams and plans</b> with per-organization quotas.</li>
 					<li><b>High availability</b>: rolling updates with readiness draining, leases so each shard has one owner, no single query node.</li>
 					<li><b>Durable ingest</b>: losing an api pod, a worker, one broker or Valkey loses no acknowledged data, and a resent batch is stored once. Busy projects spread over several workers.</li>
+					<li><b>Signed releases</b>: images, probe binaries and installers are signed with Sigstore, with SBOMs and build provenance.</li>
 					<li><b>Disaster recovery</b> runbooks with a measured restore drill (RPO under a minute) and a weekly integrity audit.</li>
 					<li><b>Audit log</b> of every change and every denied request, with CSV export.</li>
 					<li><b>Themes</b>: six themes, a System mode and colour-blind safe chart colours. Each person picks their own; admins set the defaults.</li>

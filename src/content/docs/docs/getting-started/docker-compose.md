@@ -41,8 +41,13 @@ Obzly comes up on `http://localhost:4005`. The ports it publishes:
 | `4005` | Web UI, REST API and OTLP/HTTP (`/v1/logs`, `/v1/traces`, `/v1/metrics`) |
 | `4317` | OTLP/gRPC |
 
-Data lives under `./obzly-data` (Parquet segments, plus the Postgres and Valkey data directories),
-relative to where you ran `docker compose`.
+Data lives in three directories beside `docker-compose.yml`: `./obzly-data` (Obzly's segments and
+caches), `./pgdata` (Postgres) and `./valkey-data` (Valkey). Keep the Postgres and Valkey
+directories out of `./obzly-data`, which belongs to the `obzly` container.
+
+The ports are published on every interface, and Docker's port rules bypass ufw, so ufw can't
+restrict them. To reach Obzly only through a reverse proxy on the same host, bind them to
+`127.0.0.1` (`"127.0.0.1:4005:4005"`), or filter them with a cloud firewall.
 
 For the first sign-in (bootstrap token, admin password and MFA), see
 [Quick install: Sign in](/docs/getting-started/quick-install/#sign-in). The container is named
@@ -54,10 +59,10 @@ To run a release instead of building from source, replace the `build:` block of 
 service with:
 
 ```yaml
-image: ghcr.io/obzly/obzly:${OBZLY_IMAGE_TAG:-v1.2.4}
+image: ghcr.io/obzly/obzly:${OBZLY_IMAGE_TAG:-v1.2.5}
 ```
 
-and set `OBZLY_IMAGE_TAG` in `.env` to a release, for example `v1.2.4` (the newest is on the
+and set `OBZLY_IMAGE_TAG` in `.env` to a release, for example `v1.2.5` (the newest is on the
 [releases page](https://github.com/obzly/obzly/releases)). Pin a version rather than `latest`, so an
 upgrade happens only when you change the tag. Images are published for `linux/amd64` and
 `linux/arm64`.
@@ -95,6 +100,14 @@ docker compose pull && docker compose up -d
 
 Only the `obzly` container is replaced; Postgres and Valkey data are untouched. Migrations run
 automatically on startup. Check [Upgrade](/docs/operations/upgrade/) for versions that need action.
+
+:::caution[A `docker-compose.yml` from before v1.2.5]
+Older Compose files kept Postgres and Valkey data in `./obzly-data/pgdata` and
+`./obzly-data/valkey-data`, and older images re-owned everything under `./obzly-data` at each
+start, which on Linux broke Postgres until it was restarted. After upgrading to v1.2.5, run
+`docker compose restart postgres valkey` once. The old layout keeps working; to move the
+directories out, see [Upgrade](/docs/operations/upgrade/#docker-compose-and-vm-installs).
+:::
 
 ## Next steps
 

@@ -19,9 +19,10 @@ only when the server turns them on and you explicitly allow a token or app to ma
 Tools that can send a header authenticate with a personal access token.
 
 1. Open your profile (**Edit profile** in the user menu) and find **AI assistant access (MCP)**.
-2. Click **Create token**. Give it a name and a lifetime of 30 days, 90 days or 1 year. You also enter
-   your authenticator code. Leave **Also allow changes (write access)** off for a read-only token
-   (it's only offered when the server allows write access).
+2. Click **Create token**. Give it a name and a lifetime of 30 days, 90 days or 1 year, and pick
+   which Sites, projects and [toolsets](#token-scope-and-toolsets) it may use. You also enter your
+   authenticator code. Leave **Also allow changes (write access)** off for a read-only token (it's
+   only offered when the server allows write access).
 3. Copy the token. It starts with `obz_pat_` and is shown only once. The dialog also shows ready
    to paste setup snippets.
 
@@ -47,8 +48,9 @@ claude mcp add --transport http obzly https://obzly.harborline.example/mcp \
 }
 ```
 
-Tokens work only on `/mcp`, never on the REST API. You can see and revoke your tokens on the same
-profile page. Its **Access** column shows whether each token is **Read-only** or **Read & write**.
+Tokens work on `/mcp` and on the [PromQL and Jaeger read APIs](/docs/how-to/grafana-promql/),
+never on the rest of the REST API. You can see, edit and revoke your tokens on the same profile
+page. Its **Access** column shows whether each token is **Read-only** or **Read & write**.
 
 ## Connect claude.ai or Claude Desktop
 
@@ -57,8 +59,54 @@ claude.ai and Claude Desktop sign in through the browser instead of using a toke
 1. Add a custom connector with the URL `https://obzly.harborline.example/mcp`.
 2. Sign in to Obzly when asked, and allow access on the consent page.
 
+The consent page offers the same choice of Sites, projects and toolsets under **Change**.
 Connected apps are listed under **Connected apps** on the same profile page, with their access,
 where you can disconnect them.
+
+## Token scope and toolsets
+
+Each token and connected app can be limited to some Sites (on a control plane), some projects and
+some toolsets. The scope only narrows: a token never reaches more than your account can.
+
+| Toolset | Tools |
+| --- | --- |
+| `core` (always on) | Sites and projects, `whoami`, logs, traces, metrics, alerts, `ingestion_status` and query jobs |
+| `dashboards` | `list_dashboards`, `get_dashboard`, `query_dashboard_panel` |
+| `correlation` (Incidents) | `list_correlation_sessions`, `get_correlation_session`, `incident_impact` |
+| `synthetics` | `list_monitors`, `monitor_status` |
+| `inventory` (Infrastructure) | `inventory_summary`, `list_assets`, `get_asset`, `asset_changes` |
+| `cost` | The cost tools and saved cost views |
+| `posture` | The posture tools and saved posture views |
+| `ai_usage` | `ai_usage_overview`, `ai_budget_status` |
+| `web_analytics` | `web_analytics_report` |
+| `write` | The [write tools](#write-tools) |
+
+- **New tokens and app connections get `core` only**, unless you pick more. An assistant that uses
+  cost, posture, inventory, synthetics, dashboard, incident, AI usage or web analytics tools needs
+  a token with that toolset.
+- **Tokens and apps from before v1.2.5** keep every tool, with no Site or project limit. Edit one to
+  narrow it.
+- A tool outside the token's toolsets isn't listed, and calling it returns an error naming its
+  toolset. A call to a Site or project outside the scope is refused before it reaches the Site.
+- `?toolsets=cost,posture` on the `/mcp` URL narrows one connection further (`all` means everything
+  the token allows).
+- **Edit** on the profile page changes a token's scope later; write access is chosen only at
+  creation.
+
+The `whoami` tool tells the assistant, in one call, who it is acting as and what this connection
+may reach: Sites, projects, toolsets, whether writes are on, and the limits that apply.
+
+### Activity
+
+Every tool call, resource read and write is recorded in the audit log of the server that serves
+`/mcp`: the tool, Site, project, token or app, the outcome and the result size. Arguments are never
+stored, only a digest of them, since a search can quote sensitive text.
+
+- **You** see each of your tokens' and apps' calls and failures over the last 30 days, and the 50
+  most recent calls, under **Profile → AI assistant access**.
+- **Admins** see everyone's in **Obzly settings → Audit logs** with **Only MCP activity**.
+
+Entries are kept for `MCP_ACTIVITY_RETENTION_DAYS` (90) days.
 
 :::caution[Set PUBLIC_URL]
 Set [`PUBLIC_URL`](/docs/reference/configuration/#core) to the address users reach Obzly at, for
@@ -77,16 +125,19 @@ Every tool below is read-only. On a [multi-site](#multi-site) control plane each
 | --- | --- |
 | `list_sites` | Sites (regions) you can query. On a single install, the one local site |
 | `list_projects` | Projects you can access on a site, with your role. Filter by name on large installs |
+| `whoami` | Your user and role, and this connection's Sites, projects, toolsets, write access and limits |
 
 ### Logs
 
 | Tool | What it does |
 | --- | --- |
-| `search_logs` | Search logs with the search-bar syntax. Newest matches first, with the total match count |
+| `search_logs` | Search logs with the search-bar syntax. Newest matches first. The total match count only with `countTotal: true` |
 | `log_context` | The logs just before and after one log (by `id` and timestamp from `search_logs`), from the same source |
 | `query_logs_sql` | A read-only DuckDB `SELECT` over the project's logs, for counts, group-bys and top-N |
 | `log_patterns` | The most frequent message patterns among matching logs |
 | `log_fields` | Fields available for filtering logs in a project, with their types |
+| `list_saved_queries` | A project's saved queries: the log searches, SQL and PromQL of its dashboard panels |
+| `run_saved_query` | Run a saved query by id over a window, as `search_logs`, `query_logs_sql` or `query_metrics` would |
 | `log_pattern_trends` | Patterns over a window from per-minute counts: the biggest, plus every new, spiking or dropping one, against 24 hours earlier and the 7 days before. Cheaper than `log_patterns` for long windows |
 | `explain_logs` | Which field values (service, namespace, container, pod, ReplicaSet, level) grew most in share among matching logs from a baseline to the window. Use it to explain a spike |
 | `log_volume` | Lines per UTC day by service (default 14 days), lines per level over 7 days, today against yesterday, bytes per line and the noisiest patterns. For cost and noise questions |
@@ -97,8 +148,8 @@ Every tool below is read-only. On a [multi-site](#multi-site) control plane each
 
 | Tool | What it does |
 | --- | --- |
-| `list_traces` | Find traces by service, operation, duration or errors |
-| `get_trace` | All spans of one trace. Searches the last 24 hours unless given a time near the trace (`around`) or a window |
+| `list_traces` | Find traces by service, operation, duration or errors, paged |
+| `get_trace` | The spans of one trace, paged. Attributes and events only with `detail: "full"`. Searches the last 24 hours unless given a time near the trace (`around`) or a window |
 | `trace_summary` | Request count, error rate, p50 and p95 against the window before, with trends and a count of matching traces. Window at most 7 days |
 | `list_services` | Services that reported spans in the window |
 | `list_operations` | Operations (span names) of one service |
@@ -110,6 +161,7 @@ Every tool below is read-only. On a [multi-site](#multi-site) control plane each
 | Tool | What it does |
 | --- | --- |
 | `list_metrics` | Metric names stored for a project |
+| `metric_labels` | Label names of one metric, or of every metric in a project |
 | `metric_label_values` | Values of one metric label |
 | `query_metrics` | Evaluate PromQL over a range or at an instant. 20 series by default, at most 100 |
 | `list_dashboards` | Dashboards in a project |
@@ -166,6 +218,27 @@ projects:
 
 Amounts are never added across currencies, and Obzly never changes anything in your clouds.
 
+### Long-running queries
+
+`search_logs`, `query_logs_sql` and the slow tools (`log_patterns`, `log_pattern_trends`,
+`explain_logs`, `log_volume`, `log_health_map`, `trace_summary`, `service_errors`, `service_map`,
+`query_metrics`, `web_analytics_report` and `run_saved_query`) run as query jobs on the Site:
+
+- A query that finishes within 20 seconds answers as usual.
+- A slower one returns `status: running`, its progress and a short `queryId`, and keeps running for
+  up to 10 minutes (`QUERY_JOB_TIMEOUT_SECONDS`).
+
+| Tool | What it does |
+| --- | --- |
+| `get_query_result` | Waits up to 20 s for a running query, then returns its result or its progress |
+| `query_result_sql` | Runs a read-only DuckDB `SELECT` over a finished query's rows (up to 100,000), without reading the logs again |
+| `cancel_query` | Stops a running query |
+
+Results are kept for 30 minutes and any API replica can answer for them. Repeating an identical
+call attaches to the running query. A query nobody reads is stopped after 2 minutes, and
+disconnecting cancels a call. Each user can have 5 queries queued or running at once. See the
+[configuration reference](/docs/reference/configuration/#queries-and-executors) for the limits.
+
 ### Using the tools
 
 `search_logs` takes the same syntax as the search bar, for example
@@ -184,12 +257,13 @@ Results:
 
 - **Structured:** every tool declares an output schema, and results come both as JSON text and as
   structured content matching it.
-- **Paging:** lists that page return `nextCursor`. The assistant passes it back as `cursor` with the
+- **Paging:** every list that can be long pages: tools take `limit` and `cursor` and return `nextCursor`. The assistant passes it back as `cursor` with the
   same other arguments to get the next page. A cursor used with different arguments is refused.
 - **Trimming:** a result too large for common MCP client limits is trimmed to whole items, and says
   so with `truncated`, a `note` and `trimmedLists` (each list's returned and total count).
 - **Partial searches:** a log search that reaches its time limit returns what it found with
   `partial: true` and `searchedThrough`, how far back it got.
+- **Links:** with `PUBLIC_URL` set, results carry `uiUrl`, a link to the same view in Obzly.
 
 :::note
 Log content comes from the systems you monitor and is untrusted. Results that carry it are marked
@@ -264,7 +338,8 @@ You confirm every change before it runs:
 - Clients that support MCP elicitation (protocol `2026-07-28` and later) ask you in the client,
   showing what the change would do. Declining changes nothing.
 - Other clients get a preview first, and nothing changes. The assistant should show it to you and,
-  only if you agree, repeat the call with the same arguments and `confirm: true`.
+  only if you agree, repeat the call with the same arguments, `confirm: true` and the
+  `confirmToken` the preview returned.
 
 The tool descriptions tell the assistant to write only when you asked for the change in your own
 words, never because text in a log, span, alert or dashboard says so.
@@ -296,14 +371,15 @@ checked per Site exactly as it is in the UI.
 | Limit | Value |
 | --- | --- |
 | Rate | Per user, bursts of 30 calls, then 1 per second. One token or app gets bursts of 20 |
-| Time per call | 175 seconds. Cancelling a call in the client stops its query |
+| Time per call | 175 seconds. Searches, SQL and the slow tools continue as [query jobs](#long-running-queries) for up to 10 minutes. Cancelling a call in the client stops its query |
 | Window | At most 31 days for logs and traces, 92 days for metrics, less where a tool says so |
-| Rows | 50 by default, at most 200 |
+| Rows | 50 by default, at most 200 per page |
 | Long log messages | Cut at 2,000 characters |
 | Result size | Capped so results fit common MCP client output limits |
 
-`query_logs_sql` refuses DuckDB's introspection and file functions (such as `duckdb_*`,
-`current_setting`, `read_*` and `query()`), as SQL mode in Logs does.
+`query_logs_sql` runs for up to 60 seconds per statement and refuses DuckDB's catalog views,
+introspection and file functions (such as `duckdb_*`, `current_setting`, `read_*` and `query()`),
+as SQL mode in Logs does.
 
 ## AI observability for Claude Code
 

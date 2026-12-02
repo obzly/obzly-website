@@ -16,8 +16,8 @@ examples build the image from source, with the repository root as build context)
 | `docker-compose.multisite.yml.example` | A control plane and one Site in one file, for trying multi-site locally. |
 
 To run a published release instead of building, replace each service's `build:` block with
-`image: ghcr.io/obzly/obzly:${OBZLY_IMAGE_TAG:-v1.2.4}` and set `OBZLY_IMAGE_TAG` in `.env` to a
-[release](https://github.com/obzly/obzly/releases) such as `v1.2.4`. Pin a version rather than
+`image: ghcr.io/obzly/obzly:${OBZLY_IMAGE_TAG:-v1.2.5}` and set `OBZLY_IMAGE_TAG` in `.env` to a
+[release](https://github.com/obzly/obzly/releases) such as `v1.2.5`. Pin a version rather than
 `latest`.
 Images are published for `linux/amd64` and `linux/arm64`. For the CPU, memory and disk each
 layout needs, see [System requirements](/docs/getting-started/requirements/#docker).
@@ -134,7 +134,9 @@ docker compose up -d --build
 
 Or, with the published image, set `OBZLY_IMAGE_TAG` in `.env` to the new release, then
 `docker compose pull && docker compose up -d`. Postgres and Valkey
-data aren't touched, and migrations run automatically at startup. Read
+data aren't touched, and migrations run automatically at startup. Coming from a release before
+v1.2.5 with Postgres or Valkey data under `./obzly-data`, run `docker compose restart postgres valkey`
+once after the upgrade. Read
 [Upgrade](/docs/operations/upgrade/) before moving to a new version.
 
 ## Back up

@@ -143,10 +143,21 @@ When Obzly does ask after an SSO sign-in, the MFA screen says why. Amazon Cognit
 `amr` only with managed login and MFA configured, and users federated through it show `fed`.
 Password sign-ins to the same account always need Obzly MFA.
 
+### SSO accounts and access tokens
+
+Personal access tokens and MCP app connections of an account that can sign in **only** through SSO
+stop working once its last SSO sign-in is more than 30 days old
+(`SSO_TOKEN_SIGN_IN_MAX_AGE_DAYS`). So removing someone at the identity provider also ends their
+tokens. Signing in through SSO again brings personal tokens back; apps connect again. Accounts with
+a password, or GitHub or Google sign-in, aren't affected. After an upgrade to v1.2.5, existing SSO
+accounts count from the upgrade.
+
 ### Reset a lost authenticator
 
 Any admin can reset another user's MFA, including another admin's, in **Users → Reset MFA**. The
-user then signs in with their password and sets MFA up again.
+reset signs the user out everywhere and revokes their personal access tokens and connected apps.
+They then sign in with their password and set MFA up again. Setting up MFA from Settings needs a
+sign-in within the last 10 minutes.
 
 If no other admin can do it (typically for the root admin), reset it from the command line:
 
@@ -220,7 +231,8 @@ Revoke a token on the same tab.
 What `active=false` or `DELETE` does depends on who created the account:
 
 - **An account this organization's SCIM created** (and that isn't a global admin) is deactivated
-  and its sessions are revoked.
+  and its sessions and tokens are revoked. SCIM can re-activate only accounts that SCIM
+  deactivated; an account deactivated another way needs an admin.
 - **Any other account** (added by an owner, or a global admin) only has its membership in the
   organization suspended, so the organization's teams grant it nothing. A suspended owner or
   admin can't manage the organization.
