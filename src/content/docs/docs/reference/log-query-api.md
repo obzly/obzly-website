@@ -153,14 +153,15 @@ curl -X POST "https://obzly.harborline.example/api/v1/logs/query/execute/YOUR_PR
 | `logs` | The page. `fields`, `clientIp`, `traceId`, `spanId` and `patternHash` are omitted when empty |
 | `total` | Matches in the whole range, counted on the first page only. `-1` on later pages, with `trackTotal: false`, or when counting was skipped |
 | `nextCursor` | Send it back as `cursor` for the next page. Empty or absent on the last page |
-| `countSkipped` | `true` when counting would have read more than the scan budget. The page itself is complete |
+| `countSkipped` | `true` when counting would have read more than the scan budget, or took longer than `SEARCH_COUNT_TIMEOUT_SECONDS` (30 s). The page itself is complete |
 | `partial`, `searchedThrough` | Set when the search hit its time limit before filling the page. It covered the range from its newest end back to `searchedThrough` (from the oldest end up to it when ascending) |
 
 ### Paging and counting
 
 - Send each response's `nextCursor` as `cursor` to get the next page. Logs arriving in the
   meantime don't shift pages.
-- The total is counted once, on the first page. Send `"trackTotal": false` to skip it.
+- The total is counted once, on the first page. Send `"trackTotal": false` to skip it. A count that
+  takes longer than 30 seconds is skipped (`countSkipped`) rather than failing the search.
 - Every query is checked against the server's scan budget (`QUERY_MAX_SCAN_GB`, 100 GiB by
   default). A query that would read more is refused before reading anything, with HTTP 422 and
   `"code": "QUERY_TOO_LARGE"`. Narrow the time range or add filters.
@@ -379,8 +380,10 @@ table's columns are `timestamp`, `level`, `message`, `client_ip`, `trace_id`, `s
 ```
 
 Only a single `SELECT` is accepted, and statements that could reach outside the `logs` table
-are refused. Results are capped at 10,000 rows (`truncated` is then `true`) and each statement at
-15 seconds. SQL mode is for exploration, not bulk export.
+are refused. Results are capped at 10,000 rows and 16 MB (`truncated` is then `true`), values over 1 MB are
+cut, and each statement may run 60 seconds (15 seconds in dashboard SQL panels and SQL alert rules).
+A whole request ends by 170 seconds with a `408`. DECIMAL values come back as numbers and UUID
+values as text. DuckDB's catalog views are refused. SQL mode is for exploration, not bulk export.
 
 ## List queryable fields
 

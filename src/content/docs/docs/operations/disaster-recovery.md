@@ -18,7 +18,7 @@ puts at risk and what to do about it.
 | Object storage objects deleted or corrupted | The affected segments | Restore object versions. `reconcile` reports what's missing, and the integrity audit finds silent damage within a week. |
 | A whole region | Everything not replicated off-region | Restore Postgres from the cross-region backup copy, point at the replicated bucket, start the release in the new region with the same config, and follow the restore order. The RPO is the backup copy's lag; brokers start empty. |
 | A control plane | None: Sites keep serving their own users and data, and keep sending alerts through their last copy of the shared notification channels | Restore its Postgres first (it is the identity root for every Site), then start it. Sites validate its assertions against its published keys, which come back with `secret_keys`. |
-| `secret_keys` lost | Sessions, SSO secrets, MFA seeds, channel credentials | Re-entry only; see [key material](/docs/operations/backup-restore/#key-material-secret_keys). |
+| Master key lost (`master_keys` / `secret_keys`, or the `OBZLY_MASTER_KEY` value) | Sessions, SSO secrets, MFA seeds, channel credentials | Re-entry only; see [key material](/docs/operations/backup-restore/#key-material). |
 
 :::note
 With object storage, always reconcile the catalog with the bucket after restoring Postgres. Start

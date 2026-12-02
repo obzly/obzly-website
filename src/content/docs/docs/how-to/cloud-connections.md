@@ -49,11 +49,12 @@ every step shows only the chosen provider's options and templates.
    - Azure: **One subscription** (subscription ID) or a **Management group**, plus the Microsoft
      Entra tenant ID;
    - and for both: the connection's name, the **probe group that runs the scans**, and where the
-     results go (a destination).
+     results go (a destination). Cost and posture need the destination's API key to have the
+     **Cloud data** scope; keys created before v1.2.5 have it.
 4. **Cost** (when ticked): whose bills, the data source (Automatic, FOCUS export only or billing
    API only) with what each costs, where the FOCUS export lands, and how often to refresh. The
    export's location goes into the template, which then grants read access to that prefix or
-   storage account only.
+   storage account only. On AWS the prefix is required whenever a bucket is set.
 5. **Posture** (when ticked): where findings come from (Automatic, the native service only, or the
    Obzly baseline only), with what each costs, and how often to refresh. See
    [Cloud cost and security posture](/docs/how-to/cloud-cost-posture/) for both steps.
@@ -128,9 +129,22 @@ Each use adds only its own read-only permissions:
 
 | Use | AWS | Azure |
 | --- | --- | --- |
-| Inventory | The `ViewOnlyAccess` managed policy, plus `elasticloadbalancing:DescribeTargetHealth`, `tag:GetResources`, `eks:DescribeCluster` and `ec2:DescribeInstanceStatus` | `Reader` on the subscription or management group |
+| Inventory | Exactly the calls discovery and health scans make: `ec2:DescribeRegions`, `DescribeInstances` and `DescribeInstanceStatus`; `elasticloadbalancing:DescribeLoadBalancers`, `DescribeTargetGroups` and `DescribeTargetHealth`; `eks:ListClusters` and `DescribeCluster`; `rds:DescribeDBInstances`; `autoscaling:DescribeAutoScalingGroups`; `lambda:ListFunctions`; `s3:ListAllMyBuckets`. For an Organization, `organizations:ListAccounts` in the management account | `Reader` on the subscription or management group |
 | Cost | Cost Explorer (`ce:GetCostAndUsage`, `GetCostForecast`, `GetDimensionValues`, `GetTags`, and the Savings Plans and reservation coverage, utilization and purchase recommendation calls), Compute Optimizer recommendations, `ec2:DescribeRegions`, `DescribeInstances`, `DescribeVolumes` and `DescribeAddresses`, `bcm-data-exports:GetExport` and `ListExports`, and, with an export, `s3:GetObject` and `s3:ListBucket` on the export's prefix only | `Cost Management Reader`, plus `Storage Blob Data Reader` on the export's storage account. `Reservations Reader` at `/providers/Microsoft.Capacity` (optional, assigned by a tenant admin) for existing reservations and savings plans |
 | Posture | The `SecurityAudit` managed policy, plus `securityhub:DescribeHub`, `securityhub:GetEnabledStandards` and `securityhub:GetFindings` | `Security Reader`, and `Reader` for the baseline checks |
+
+Before v1.2.5 the inventory role used the AWS managed `ViewOnlyAccess` policy. Existing stacks keep
+it, and keep working, until you update them: edit the connection, run the template step's stack
+update (or StackSet update for an Organization), then **Test access**. A role made with the CLI
+script keeps `ViewOnlyAccess` until you run the new script's `aws iam put-role-policy` line and then
+detach it with
+`aws iam detach-role-policy --role-name obzly-readonly --policy-arn arn:aws:iam::aws:policy/job-function/ViewOnlyAccess`.
+
+Read-only still returns resource configuration, which can carry secrets put there:
+`lambda:ListFunctions` returns Lambda environment variables, and posture's `SecurityAudit` can read
+EC2 user data, ECS task definitions and CloudFormation parameters (Azure `Reader` sees resource
+properties alike). Obzly keeps only the names and attributes it shows. Keep secrets out of
+configuration.
 
 The full list of cost actions is in
 [Cloud cost and security posture](/docs/how-to/cloud-cost-posture/#permissions). A member
@@ -143,7 +157,7 @@ instead (CloudFormation can't attach AWS managed policies to an existing role):
   `elasticloadbalancing:DescribeLoadBalancers`, `elasticloadbalancing:DescribeTargetGroups`,
   `elasticloadbalancing:DescribeTargetHealth`, `eks:ListClusters`, `eks:DescribeCluster`,
   `rds:DescribeDBInstances`, `autoscaling:DescribeAutoScalingGroups`, `lambda:ListFunctions`,
-  `s3:ListAllMyBuckets` and `tag:GetResources`;
+  `s3:ListAllMyBuckets`;
 - cost: the cost actions above, and the export statements when there is an export;
 - posture: `securityhub:DescribeHub`, `securityhub:GetEnabledStandards`,
   `securityhub:GetFindings`, `ec2:DescribeRegions`, `ec2:DescribeSecurityGroups`,

@@ -15,6 +15,26 @@ sudo curl -sSL https://github.com/obzly/obzly/releases/latest/download/install-o
 | sudo bash
 ```
 
+### Verify the release first (optional)
+
+From v1.2.5, releases are signed with keyless [Sigstore](https://www.sigstore.dev) signatures, with
+SBOMs and build provenance. To check the installer before running it, with
+[cosign](https://docs.sigstore.dev/cosign/system_config/installation/) v3 or later:
+
+```bash
+VERSION=v1.2.5
+curl -fsSL --remote-name-all \
+  "https://github.com/obzly/obzly/releases/download/${VERSION}/"{checksums.txt,checksums.txt.sigstore.json,install-obzly.sh}
+cosign verify-blob checksums.txt --bundle checksums.txt.sigstore.json \
+  --certificate-identity-regexp '^https://github\.com/obzly/obzly/\.github/workflows/release\.yml@refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+sha256sum --check --ignore-missing checksums.txt
+sudo bash install-obzly.sh
+```
+
+Images can be checked the same way with `cosign verify`; see
+[Verifying a release](https://github.com/obzly/obzly/blob/main/SECURITY.md#verifying-a-release).
+
 Check the [system requirements](/docs/getting-started/requirements/) first: at least 2 CPU cores, 4 GB of
 RAM and 20 GB of disk.
 
@@ -27,9 +47,14 @@ Want to look around first? The [live demo](https://demo.obzly.com) runs the real
 2. Creates `/opt/obzly` and, on the first run only, writes:
    - `/opt/obzly/.env` (mode `600`) with a randomly generated `POSTGRES_PASSWORD`;
    - `/opt/obzly/docker-compose.yml` with three containers: `obzly-postgres` (Postgres 18),
-     `obzly-valkey` (Valkey) and `obzly` (the `ghcr.io/obzly/obzly` image). Data is stored under
-     `/opt/obzly/obzly-data`.
-3. If `ufw` is active, allows the web and OTLP ports (`4005/tcp` and `4317/tcp` by default).
+     `obzly-valkey` (Valkey) and `obzly` (the `ghcr.io/obzly/obzly` image). Obzly's data is stored
+     under `/opt/obzly/obzly-data`, and Postgres and Valkey keep theirs beside it in
+     `/opt/obzly/pgdata` and `/opt/obzly/valkey-data`.
+3. If `ufw` is active, asks whether to open the web and OTLP ports (`4005/tcp` and `4317/tcp` by
+   default) to every network. Both are plain HTTP and gRPC, without TLS. If you say no, or there is
+   no terminal to ask on, it leaves ufw alone and binds both ports to `127.0.0.1`, because Docker's
+   published ports bypass ufw. Pass `--open-firewall` or `--no-open-firewall` (or
+   `OBZLY_OPEN_FIREWALL=yes|no`) to decide up front.
 4. Pulls the image, starts the containers and waits for Obzly to report healthy.
 
 The install log is written to `/var/log/obzly-install.log`.
@@ -38,7 +63,8 @@ The install log is written to `/var/log/obzly-install.log`.
 Re-running the script never overwrites an existing `docker-compose.yml` or `.env`, so your edits
 and your Postgres password are kept. A re-run sets `OBZLY_IMAGE_TAG` in `.env` to the installer's
 own release, pulls that image and restarts, so running the latest release's installer upgrades
-Obzly.
+Obzly. On an install from before v1.2.5, the first re-run also restarts Postgres and Valkey once
+(with Obzly stopped), so they take back ownership of their data directories.
 :::
 
 ## Options
@@ -48,12 +74,12 @@ them after `sudo`:
 
 ```bash
 curl -sSL https://github.com/obzly/obzly/releases/latest/download/install-obzly.sh \
-| sudo OBZLY_IMAGE_TAG=v1.2.4 OBZLY_HTTP_PORT=8080 bash
+| sudo OBZLY_IMAGE_TAG=v1.2.5 OBZLY_HTTP_PORT=8080 bash
 ```
 
 | Variable | Default | What it does |
 | --- | --- | --- |
-| `OBZLY_IMAGE_TAG` | the installer's release (for example `v1.2.4`) | Image tag to install |
+| `OBZLY_IMAGE_TAG` | the installer's release (for example `v1.2.5`) | Image tag to install |
 | `OBZLY_HTTP_PORT` | `4005` | Host port for the web UI, API and OTLP/HTTP |
 | `OBZLY_OTLP_PORT` | `4317` | Host port for the OTLP gRPC receiver |
 | `ADMIN_EMAIL` | `admin` (`superadmin` for a control plane) | Login of the bootstrap admin account. Only applied on the first install; edit `.env` later to change it |

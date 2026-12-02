@@ -58,13 +58,64 @@ On AWS, the service account's IAM role (IRSA, set through `serviceAccount.annota
 `s3:PutObject`, `s3:PutObjectTagging`, `s3:GetObject`, `s3:ListBucket` and `s3:DeleteObject` on
 the bucket.
 
-### Bring your own Secret
+### Service accounts
 
-To manage the Secret yourself (External Secrets, Sealed Secrets, ...), create it with the keys
-`DATABASE_DSN`, `NATS_TOKEN` and `QUERIER_TOKEN` (ha mode), and optionally `VALKEY_PASSWORD` and
-the `GITHUB_*` / `GOOGLE_*` OAuth settings, then set `secrets.existingSecret`. Otherwise the chart
-creates `<release>-secrets`; NATS and querier tokens left empty are generated on install and kept
-on upgrade.
+The api, worker and querier tiers share one service account (`<release>`, or
+`serviceAccount.name`), the one your IRSA or Pod Identity trust policy names. Brokers run as
+`<release>-broker`, without annotations, since they never touch object storage.
+`serviceAccount.perTier: true` gives api, worker and querier their own accounts, each with
+`serviceAccount.tierAnnotations.<tier>` (for example a querier role that can only read the bucket);
+add those names to the role's trust policy first.
+
+Obzly never calls the Kubernetes API, so no pod mounts an API token. IRSA, EKS Pod Identity and
+Azure workload identity mount their own and keep working. Set `serviceAccount.automountToken: true`
+only for a sidecar that needs one.
+
+### Secrets
+
+By default the chart creates the Secrets from `secrets.*`; NATS and querier tokens left empty are
+generated on install and kept on upgrade. In `ha` mode each tier gets its own Secret with only the
+keys it reads (`<release>-api-secrets`, `-worker-secrets`, `-querier-secrets` and
+`-broker-secrets`), so a node running a broker never receives the database password.
+`<release>-secrets` still holds every value and keeps the generated tokens. `secrets.extra` keys go
+to api, worker and querier (never brokers); narrow one with `secrets.extraTiers`, for example
+`GITHUB_CLIENT_SECRET: [api]`.
+
+To manage the Secrets yourself (External Secrets, Sealed Secrets, ...), either:
+
+- **One Secret:** create it with `DATABASE_DSN`, `NATS_TOKEN` and `QUERIER_TOKEN` (ha mode), and
+  optionally `VALKEY_PASSWORD` (external Valkey), the `GITHUB_*` / `GOOGLE_*` OAuth settings and
+  any other setting, then set `secrets.existingSecret`. Brokers read only `NATS_TOKEN` (and
+  `VALKEY_PASSWORD`) from it.
+- **One per tier** (ha mode): `secrets.existingSecretPerTier.api`, `.worker`, `.querier` and
+  `.broker`, each with the keys that tier reads.
+
+The bundled Valkey always has a password, generated into `<release>-valkey`. It reads it from a
+config file written at start and runs as the image's non-root user (uid 999) with a read-only root
+filesystem. Override `valkey.podSecurityContext` where the platform assigns its own uids
+(OpenShift).
+
+### Broker TLS
+
+Off by default: broker traffic stays inside the release's pods, behind `broker.networkPolicy` and
+`NATS_TOKEN`. `tls.broker.secretName` turns on TLS 1.2+ on the brokers' client and cluster ports,
+from a Secret with `tls.crt`, `tls.key` and `ca.crt` (for example from cert-manager with a CA
+issuer). The certificate needs both server and client auth usages and must cover the broker Service
+and every route host (`*.<release>-broker-headless.<namespace>.svc`).
+`tls.broker.clientSecretName` adds client certificates that brokers then require.
+
+Turning TLS on or off for a running release isn't a rolling change: TLS and plaintext brokers can't
+route to each other. Do it as its own step, in a quiet hour, after any version upgrade has
+finished, and restart every broker at once:
+
+```bash
+helm upgrade obzly deploy/helm/obzly -n obzly -f values.yaml --set tls.broker.secretName=obzly-broker-tls
+kubectl -n obzly delete pod -l app.kubernetes.io/instance=obzly,app.kubernetes.io/component=broker
+```
+
+Ingest answers errors for the minute or two the brokers take to come back; collectors retry, and
+acknowledged batches stay on the broker volumes. See the
+[chart README](https://github.com/obzly/obzly/blob/main/deploy/helm/obzly/README.md#broker-tls).
 
 ## Production settings
 
@@ -128,6 +179,9 @@ helm upgrade obzly deploy/helm/obzly -n obzly -f values.yaml --set image.tag=vX.
 
 The chart rolls brokers one pod at a time and keeps generated tokens. See
 [Upgrade](/docs/operations/upgrade/) for the order across Sites and the control plane.
+
+Don't pin `image.tag` below the chart's own release: from v1.2.5 the chart starts brokers without
+`DATABASE_DSN`, and older images' brokers exit without it.
 
 ## Restore
 

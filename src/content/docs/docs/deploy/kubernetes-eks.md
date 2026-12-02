@@ -63,8 +63,10 @@ How this shape is built:
   fight over the volume or run migrations at once. Each deploy has a short downtime window. Use
   `ha/` for several replicas.
 - **No Ingress**: `service.yaml` is a plain `ClusterIP`. Point your own Ingress or ALB at it.
-- **Valkey in the cluster, without a PVC**: it only holds caches and rate limits. Point
-  `VALKEY_HOST` / `VALKEY_PORT` at an external instance (for example ElastiCache) if you prefer.
+- **Valkey in the cluster, without a PVC**: it only holds caches and rate limits. It requires
+  `VALKEY_PASSWORD` from `secret.yaml`, read from a config file, and runs as non-root with a
+  read-only root filesystem. Point `VALKEY_HOST` / `VALKEY_PORT` at an external instance (for
+  example ElastiCache) if you prefer.
 - **`nodeSelector: kubernetes.io/arch: arm64`**: pins pods to Graviton nodes. Releases are also
   published for `linux/amd64`, so remove it on amd64 nodes.
 
@@ -106,7 +108,10 @@ queries themselves.
 The same prerequisites as above, plus:
 
 - **`NATS_TOKEN` and `QUERIER_TOKEN`** in `secret.yaml`: replace both `<RANDOM_SECRET>` placeholders
-  with different long random strings (`openssl rand -hex 32`).
+  with different long random strings (`openssl rand -hex 32`). Brokers read only `NATS_TOKEN` and
+  `VALKEY_PASSWORD` from the Secret and run as their own `obzly-broker` service account, without
+  the S3 role. For a Secret per tier, or TLS between brokers and clients (`NATS_TLS_*`), use the
+  [Helm chart](/docs/deploy/helm/#broker-tls).
 - **On-demand nodes for the brokers**: `broker.yaml` selects `eks.amazonaws.com/capacityType:
   ON_DEMAND`. Change it to your cluster's on-demand label (for example
   `karpenter.sh/capacity-type: on-demand`). Brokers must never run on Spot.

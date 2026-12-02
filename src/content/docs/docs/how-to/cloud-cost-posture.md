@@ -33,6 +33,9 @@ minimal evidence leave it.
   admin on the control plane.
 - Probes on v1.1.0 or later. Older probes ignore the cost and posture uses, so those sections stay
   empty.
+- A destination API key with the **Cloud data** scope. Keys created before v1.2.5 have it; for a new
+  key, tick it when the destination creates it, or on the project's **API Keys** page on the Site.
+  A key without it is refused with a `403` that names the scope.
 - If a Site's ingress only admits the control plane apart from the ingest paths, let the probes
   reach `/v1/cloud/cost`, `/v1/cloud/posture` and `/v1/cloud/advice` on the destination Site, next
   to `/v1/metrics`. Probes post there directly, never through the control plane.
@@ -106,7 +109,9 @@ With **Automatic** or **FOCUS export only**, the wizard asks **Where the FOCUS e
 **AWS:** in the payer account, open **Billing and Cost Management → Data Exports → Create**, choose
 the FOCUS 1.2 table with AWS columns, delivered daily (overwrite), to an S3 bucket and prefix. Enter
 the **Bucket** (for example `contoso-billing`), its **Region** and the **Prefix** (for example
-`focus`) in the wizard.
+`focus`) in the wizard. The prefix is required: an empty one would give read access to the whole
+bucket. A connection saved with a bucket but no prefix keeps scanning, but saving it again needs
+the prefix, and a CloudFormation stack update fails until it's set.
 
 **Azure:** open **Cost Management → Exports → Add**, choose FOCUS cost and usage, daily, to a
 storage account, container and directory. Enter the **Storage account**, its resource group (used

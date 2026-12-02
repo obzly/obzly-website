@@ -25,7 +25,7 @@ and notification channels (see [below](#email-and-notification-channels)).
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `DATABASE_DSN` | **required** | Postgres connection string: `host=... user=... password=... dbname=... port=5432 sslmode=require` |
+| `DATABASE_DSN` | **required** (not on `broker`) | Postgres connection string: `host=... user=... password=... dbname=... port=5432 sslmode=require`. Brokers never open the database |
 | `ENV_MODE` | **required** | `production` or `development`. Development serves Swagger, allows CORS and binds to 127.0.0.1 |
 | `SERVICE_MODE` | `all` | `all`, `api`, `worker`, `broker`, `querier` or `control-plane`. See [Roles](#roles) |
 | `HTTP_PORT` | `4005` | UI, REST API and OTLP/HTTP (`/v1/logs`, `/v1/traces`, `/v1/metrics`) |
@@ -34,7 +34,7 @@ and notification channels (see [below](#email-and-notification-channels)).
 | `METRICS_ADDR` | `:9464` | Prometheus `/metrics` listener (`off` disables it). Keep it internal |
 | `LOGS_DATA_DIR` | `/obzly-data/segments` | Local segments, caches and (in `all` mode) the embedded broker's store |
 | `ADMIN_EMAIL` | `admin` (`superadmin` on a control plane) | The bootstrap super-admin's login. Changing it renames the existing account |
-| `PUBLIC_URL` | from the request | The browser-facing origin, for example `https://obzly.harborline.example`. Used for OAuth metadata and tokens for MCP clients. **Required on a control plane**, where it is also the `iss` of every assertion it signs |
+| `PUBLIC_URL` | from the request | The browser-facing origin, for example `https://obzly.harborline.example`. Used for OAuth metadata and tokens for MCP clients, links in MCP results, and the link in invite emails: without it no invite email is sent, and the inviter shares the link instead. **Required on a control plane**, where it is also the `iss` of every assertion it signs |
 | `TRUSTED_PROXIES` | none | CIDRs of load balancers whose `X-Forwarded-For` is trusted. Set it behind any proxy |
 | `SHUTDOWN_DRAIN_SECONDS` | `0` | Seconds an HTTP replica keeps serving after SIGTERM with readiness failing. Use `15` behind a load balancer |
 | `SHUTDOWN_REQUEST_GRACE_SECONDS` | `180` | Then, after flushing its buffered rows, how long a stopping replica lets running requests finish (a Logs query runs up to 170 s). Set the pod's termination grace above drain + this + 45 s, for example 240 |
@@ -42,6 +42,7 @@ and notification channels (see [below](#email-and-notification-channels)).
 | `WEBSITE_URL` | empty | Product website linked from the UI |
 | `APP_VERSION` | `dev` | Set by the image build. Shown in Settings → Updates and Site info |
 | `MCP_WRITE_ENABLED` | `false` | Whether [MCP](/docs/how-to/mcp/#write-tools) clients can be given write access (create and end silences, create dashboards, add panels). While `false`, every access token and connected app is read-only, including ones granted write access earlier, and the option isn't offered |
+| `MCP_ACTIVITY_RETENTION_DAYS` | `90` | MCP activity entries in the audit log (one per tool call, resource read or write) older than this are deleted daily. Other audit entries are kept |
 | `UPDATE_CHECK` | `true` | **Obzly settings → Updates** asks GitHub for the latest Obzly release (an anonymous request, cached 6 hours). `false` turns it off, for example on an air-gapped deployment |
 | `API_MAX_BODY_MB` | `5` | Largest request body on `/api/v1` routes. Log receiving, OTLP and remote write keep their own limits |
 | `BACKEND_ROOT_PATH` | working directory | Where `migrations/` is found |
@@ -83,6 +84,12 @@ the last 30 seconds come from its memory, and workers keep the shards they hold.
 | `INGEST_SHARD_BALANCE` | `load` | How workers share the ingest shards. `load` spreads each signal's load across workers in proportion to their CPU, moving busy shards to workers with room; `count` gives each worker an even number of shards |
 | `INGEST_LANES` | `auto` | `auto` gives a project busier than half a worker more lanes, so several workers write it, and fewer once it quietens (needs `INGEST_SHARD_BALANCE=load`). `off` keeps every project on one shard |
 | `INGEST_MAX_LANES` | `8` | The most lanes one project gets per signal (1 to 64) |
+| `INGEST_METRIC_SAMPLES_PER_SECOND` | `200000` | Per-project limit on metric samples (OTLP and remote write), with bursts of 5×. Over it, OTLP answers `429` / `RESOURCE_EXHAUSTED` and remote write `503`, with `Retry-After`. Negative turns it off. Logs use each project's own logs-per-second limit |
+| `INGEST_SPANS_PER_SECOND` | `50000` | The same for spans |
+| `NATS_TLS_CERT_FILE`, `NATS_TLS_KEY_FILE` | empty (plaintext) | On brokers: PEM certificate and key for TLS on the client and cluster ports. Set both or neither. The monitoring port stays plain HTTP |
+| `NATS_TLS_CA_FILE` | empty | On brokers: the CA route peers (and clients, with `NATS_TLS_VERIFY_CLIENTS`) must chain to. On `api`, `worker` and `querier`: setting it turns on TLS towards the brokers. TLS and plaintext brokers and clients can't talk to each other, so switch them together |
+| `NATS_TLS_VERIFY_CLIENTS` | `false` | On TLS brokers: clients must also present a certificate signed by `NATS_TLS_CA_FILE` |
+| `NATS_TLS_CLIENT_CERT_FILE`, `NATS_TLS_CLIENT_KEY_FILE` | empty | On `api`, `worker` and `querier`: the client certificate for brokers that verify clients |
 
 ## Queries and executors
 
@@ -90,8 +97,17 @@ the last 30 seconds come from its memory, and workers keep the shards they hold.
 | --- | --- | --- |
 | `QUERY_MAX_SCAN_GB` | `100` | The most stored data (GiB) one user query may read. A query over it is refused before reading anything. `0` turns the limit off |
 | `QUERY_MEMORY_FRACTION` | `0.6` | The share of the container's memory limit that SQL-mode queries (and the AI usage pages and web analytics) may use at once. A query gets what is free up to its cap and spills past it; with under 256 MB free it waits up to 10 s, then answers `429`. `0` turns the gate off |
+| `SEARCH_COUNT_TIMEOUT_SECONDS` | `30` | How long a log search may spend counting all its matches. Past it the page comes back without a total ("not counted") instead of the whole search timing out |
+| `QUERY_JOB_TIMEOUT_SECONDS` | `600` | How long a long-running query ([MCP query jobs](/docs/how-to/mcp/#long-running-queries)) may run |
+| `QUERY_JOBS_PER_USER` | `5` | Long-running queries one user may have queued or running at once, across all api replicas; another start gets `429` |
+| `QUERY_JOB_CONCURRENCY` | `4` | Long-running queries one api replica runs at once; more wait, queued, for up to 2 minutes |
+| `QUERY_JOB_RESULT_TTL_MINUTES` | `30` | How long a long-running query's rows are kept, under `query-results/` in the bucket (local disk without object storage). A lifecycle rule deleting `query-results/` after a day is a good backstop |
+| `QUERY_JOB_RESULT_MAX_MB` | `64` | Most rows one long-running query keeps (MiB); past it the query stops, marked truncated |
+| `QUERY_JOB_RESULTS_PER_USER_MB` | `512` | Most kept results one user may have (MiB); at it new long-running queries get `429` |
+| `QUERY_JOB_RESULTS_TOTAL_MB` | `4096` | Most kept results on one api replica's data volume (MiB); at it new long-running queries on that replica get `503` |
+| `QUERY_JOB_ORPHAN_SECONDS` | `120` | A long-running query nobody has read since it started is stopped this long after its start |
 | `GOMEMLIMIT` | managed | Go's soft memory limit. Unset, Obzly keeps it at 90% of the container minus what DuckDB holds; setting it turns that off |
-| `QUERIER_TOKEN` | empty | Shared by `api` and `querier` replicas for the executors' result listener |
+| `QUERIER_TOKEN` | empty | Shared by `api` and `querier` replicas: signs query fragments and authenticates the executors' result listener. Executors prove they hold it before they get work, so querier replicas older than v1.2.5 aren't used until upgraded (their share runs in the api process) |
 | `QUERIER_GRPC_ADDR` | `:4319` | An executor's result listener. Internal only |
 | `QUERIER_ADVERTISE_ADDR` | hostname + port | How `api` replicas reach the executor (the pod IP on Kubernetes) |
 | `QUERIER_CONCURRENCY` | CPU count | Query fragments an executor runs at once |
@@ -114,7 +130,7 @@ See [Alerts & notifications](/docs/how-to/alerts/) for how these are used.
 | Variable | Default | Description |
 | --- | --- | --- |
 | `ALERT_EVAL_SHARDS` | `1` | Rule evaluation is split this many ways, each shard under its own leader lock |
-| `ALERT_EGRESS_ALLOWLIST` | empty | CIDRs webhooks may reach even though they are not public (in-network receivers) |
+| `ALERT_EGRESS_ALLOWLIST` | empty | CIDRs webhooks, SMTP relays and SSO discovery may reach even though they are not public (in-network receivers). An SMTP relay on loopback needs it |
 | `ALERT_EGRESS_DENYLIST` | empty | CIDRs webhooks may never reach (for example the cluster's service range) |
 
 ## Email and notification channels
@@ -171,6 +187,19 @@ not with environment variables. These variables enable the built-in GitHub and G
 | --- | --- | --- |
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | empty | GitHub sign-in |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | empty | Google sign-in |
+| `SSO_TOKEN_SIGN_IN_MAX_AGE_DAYS` | `30` | Personal access tokens and MCP app connections of an account that can sign in only through SSO stop working once its last SSO sign-in is older than this, so removing someone at the identity provider ends them. Signing in through SSO again brings personal tokens back. `0` turns it off |
+
+## Master key
+
+The master key encrypts stored secrets (SSO client secrets, MFA seeds, channel credentials) and
+signs sessions. Unset, it is kept in the database, so a database backup holds it too. You can
+supply it from outside the database and rotate it with `./main rotate-master-secret`; see the
+[master key rotation runbook](https://github.com/obzly/obzly/blob/main/docs/runbooks/master-key-rotation.md).
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `OBZLY_MASTER_KEY` | empty | Master keys from outside the database, comma-separated, each at least 32 characters (`openssl rand -base64 48`). Setting it alone switches nothing on an existing install; a replica without the active key refuses to start. **Back it up apart from the database backups** |
+| `OBZLY_MASTER_KEY_FILE` | empty | A file holding the same, one key per line, for example a mounted Kubernetes Secret. Changes are picked up without a restart. Set this or `OBZLY_MASTER_KEY`, not both |
 
 ## Multi-site
 
