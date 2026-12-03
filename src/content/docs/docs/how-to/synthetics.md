@@ -188,7 +188,8 @@ settings reach the Site **within 5 minutes**.
 - **Overview** (top of the Synthetics tab): status counts, the share of monitors up over the range,
   availability of every monitor, location health, the slowest monitors (p95), active outages, and
   certificates expiring within 30 days.
-  - **Availability** shows a **Timeline** per monitor (worst first) or a **Honeycomb**, one cell
+  - **Availability** shows a **Timeline** per monitor (down, impacted and degraded monitors first,
+    then the lowest uptime over the range) or a **Honeycomb**, one cell
     per monitor with failing ones first, coloured by **Status** or **p95** and optionally grouped
     **By folder**. The honeycomb is the default above 50 monitors, and your choice is remembered.
   - **Location health** shows one small honeycomb per location, with each monitor in the same

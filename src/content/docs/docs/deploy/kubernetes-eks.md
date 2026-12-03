@@ -83,7 +83,7 @@ use `ha/`.
 
 | Component | Runs |
 | --- | --- |
-| `obzly-broker` | `SERVICE_MODE=broker`: three-pod StatefulSet (one per zone and one per node, on-demand nodes, a full CPU and a 50 Gi PVC each), streams replicated three ways, a PodDisruptionBudget so brokers roll one at a time |
+| `obzly-broker` | `SERVICE_MODE=broker`: three-pod StatefulSet (one per zone and one per node, on-demand nodes, a full CPU, a 4 Gi memory limit and a 50 Gi PVC each), streams replicated three ways, a PodDisruptionBudget so brokers roll one at a time |
 | `obzly-api` | `SERVICE_MODE=api`, 2 replicas, `RollingUpdate`, `emptyDir` disk, a 240 s termination grace so running queries finish during a rollout. UI, query API, ingest (REST, OTLP HTTP and gRPC) and query coordination |
 | `obzly-worker` | `SERVICE_MODE=worker`, 1 replica, no ports. Parquet writes, compaction, retention, quotas, uploads, reconciliation, alerting and the weekly integrity audit. 3 GiB memory limit |
 | `obzly-querier` | `SERVICE_MODE=querier`, 2 replicas with a 20 Gi `emptyDir` segment cache. Stateless, so they suit Spot nodes |

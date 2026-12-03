@@ -59,10 +59,10 @@ To run a release instead of building from source, replace the `build:` block of 
 service with:
 
 ```yaml
-image: ghcr.io/obzly/obzly:${OBZLY_IMAGE_TAG:-v1.2.5}
+image: ghcr.io/obzly/obzly:${OBZLY_IMAGE_TAG:-v1.2.6}
 ```
 
-and set `OBZLY_IMAGE_TAG` in `.env` to a release, for example `v1.2.5` (the newest is on the
+and set `OBZLY_IMAGE_TAG` in `.env` to a release, for example `v1.2.6` (the newest is on the
 [releases page](https://github.com/obzly/obzly/releases)). Pin a version rather than `latest`, so an
 upgrade happens only when you change the tag. Images are published for `linux/amd64` and
 `linux/arm64`.
@@ -104,7 +104,7 @@ automatically on startup. Check [Upgrade](/docs/operations/upgrade/) for version
 :::caution[A `docker-compose.yml` from before v1.2.5]
 Older Compose files kept Postgres and Valkey data in `./obzly-data/pgdata` and
 `./obzly-data/valkey-data`, and older images re-owned everything under `./obzly-data` at each
-start, which on Linux broke Postgres until it was restarted. After upgrading to v1.2.5, run
+start, which on Linux broke Postgres until it was restarted. After upgrading to v1.2.5 or later, run
 `docker compose restart postgres valkey` once. The old layout keeps working; to move the
 directories out, see [Upgrade](/docs/operations/upgrade/#docker-compose-and-vm-installs).
 :::

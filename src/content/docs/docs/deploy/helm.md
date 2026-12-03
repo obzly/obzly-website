@@ -125,7 +125,8 @@ acknowledged batches stay on the broker volumes. See the
 - **`broker.replicas`**: `3` (streams replicated three ways, one pod per zone) or `1` (no
   failover). `2` is refused.
 - **`broker.hostSpread`** (on by default): one broker per node, since two brokers on one node lose
-  quorum with it. Brokers request a full CPU each (`broker.resources`). A broker that stopped
+  quorum with it. Brokers request a full CPU each and are limited to 4Gi of memory
+  (`broker.resources`): a broker replays its streams' Raft logs into memory when it starts. A broker that stopped
   uncleanly rebuilds its streams before it is ready; `broker.startupSeconds` (1800) allows for
   that before it is restarted.
 - **`api.requestGraceSeconds`** (180): a stopping `api` pod lets running queries finish this long,

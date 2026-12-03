@@ -171,7 +171,7 @@ processors:
     send_batch_max_size: 2500
   # transform/severity: the generated config also fills in a missing log level from
   # JSON level/severity keys, klog prefixes, logfmt level=, [level] brackets or a bare
-  # ERROR/WARN token. Lines with no level stay info.
+  # ERROR/WARN token, when the value is a level name. Lines with no level stay info.
   resource_detection:
     detectors: [env, eks, ec2, system]
     timeout: 5s
