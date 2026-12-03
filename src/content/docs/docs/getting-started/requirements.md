@@ -5,7 +5,7 @@ description: What a Docker or Kubernetes installation of Obzly needs - hosts, ve
 
 Obzly runs as one image, `ghcr.io/obzly/obzly`, next to Postgres and Valkey. On Docker it starts
 as a single container on one host; on Kubernetes the Helm chart runs each role as its own tier.
-This page lists what each needs, using the defaults that ship with Obzly v1.2.5.
+This page lists what each needs, using the defaults that ship with Obzly v1.2.6.
 
 ## At a glance
 
@@ -108,16 +108,18 @@ The default. Each tier is its own Deployment or StatefulSet; these are the chart
 
 | Tier | Replicas | CPU request / limit | Memory request / limit | Disk per pod |
 | --- | --- | --- | --- | --- |
-| `broker` | 3 | 1 / none | 512 MiB / 2 GiB | 50 GiB volume |
+| `broker` | 3 | 1 / none | 512 MiB / 4 GiB | 50 GiB volume |
 | `api` | 2 | 500m / 2 | 512 MiB / 2 GiB | Up to 20 GiB `emptyDir` |
 | `worker` | 1 | 100m / 1 | 1 GiB / 3 GiB | Up to 10 GiB `emptyDir` |
 | `querier` | 2 | 500m / 2 | 1 GiB / 2 GiB | Up to 20 GiB `emptyDir`, or a 40 GiB volume with `querier.persistence` |
 | `valkey` | 1 | 50m / 250m | 64 MiB / 256 MiB | None |
-| **Total** | 9 pods | **5.2 vCPU** requested | **5.6 GiB** requested, 17.3 GiB at the limits | **150 GiB** of volumes, up to 90 GiB of node disk |
+| **Total** | 9 pods | **5.2 vCPU** requested | **5.6 GiB** requested, 23.3 GiB at the limits | **150 GiB** of volumes, up to 90 GiB of node disk |
 
 Three nodes of **4 vCPU and 8 GiB** each fit these defaults with room for system pods. Brokers
 request a full CPU each, because a starved broker misses heartbeats and stalls ingest, and they
-spread one per node (`broker.hostSpread`), so run at least three nodes for three brokers. The `emptyDir` sizes are caps, not reservations, but node disks need
+spread one per node (`broker.hostSpread`), so run at least three nodes for three brokers. Each node also needs room for a broker's
+4 GiB memory limit: a broker replays its streams' Raft logs into memory when it starts, and one
+that runs out first restarts in a loop. The `emptyDir` sizes are caps, not reservations, but node disks need
 room for them: a pod that grows past its cap is evicted.
 
 Brokers keep about an hour of ingest. Size `broker.storage.size` for that, and keep the three

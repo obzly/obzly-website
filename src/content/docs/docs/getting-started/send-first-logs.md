@@ -17,7 +17,8 @@ curl -X POST "http://localhost:4005/api/v1/logs/receiving/YOUR_PROJECT_ID" \
   -d '{"logs": [{"level": "INFO", "message": "User logged in", "fields": {"user_id": "12345"}}]}'
 ```
 
-- `level` is one of `DEBUG`, `INFO`, `WARN` or `ERROR`, and `message` must not be empty.
+- `level` is one of `DEBUG`, `INFO`, `WARN` or `ERROR`, and `message` must not be empty. A log
+  with another level is stored as `info`, with the original in the field `obzly_original_level`.
 - `fields` holds any attributes you want to filter on.
 - The server sets the timestamp.
 - A batch holds up to 5,000 logs and 10 MB.
@@ -45,8 +46,22 @@ send logs, traces and metrics with no Obzly-specific library. Authenticate with 
 
 Each project accepts up to 200,000 metric samples and 50,000 spans per second by default
 (`INGEST_METRIC_SAMPLES_PER_SECOND`, `INGEST_SPANS_PER_SECOND`); over that, OTLP answers `429` with
-`Retry-After` and remote write `503`. Logs, spans and samples dated before the year 1700 or from
-2200 on are refused one by one (`INVALID_TIMESTAMP`), and counted on the Ingestion status card.
+`Retry-After` and remote write `503`.
+
+Obzly keeps odd logs instead of refusing them, and marks what it changed in a field:
+
+| Log | Stored as | Field |
+| --- | --- | --- |
+| Unknown or missing level | `info` | `obzly_original_level` |
+| Message over the project's size limit | Cut to fit | `obzly_truncated_bytes` |
+| Timestamp more than 5 minutes ahead, or before 1700 or from 2200 on | The arrival time | `obzly_original_timestamp` |
+
+A log with an empty message is still refused (`MESSAGE_EMPTY`). Spans and samples dated before 1700
+or from 2200 on are dropped (`INVALID_TIMESTAMP`). Both are counted on the Ingestion status card.
+A JSON message keeps long numbers exactly, and an OTLP body that is a map or a list is stored as
+JSON.
+
+To filter, group and count by IDs inside messages, turn on [log parsing](/docs/how-to/promoted-fields/#fields-from-log-messages).
 
 For example, an OTel Collector exporter:
 

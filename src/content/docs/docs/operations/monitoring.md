@@ -51,7 +51,11 @@ holds recording rules and alerts for these SLOs:
 
 It also alerts on failed segment flushes (those rows are lost), object storage errors, a filling or
 lagging ingest buffer, failing query fragments or executors, a saturated Postgres pool, alert
-notifications given up after every retry, and integrity audits that failed or stopped running.
+notifications given up after every retry, integrity audits that failed or stopped running, and a
+broker Raft log over 30% of the broker's memory limit (`ObzlyBrokerRaftLogLarge`, from
+`obzly_broker_raft_log_bytes` and `obzly_broker_memory_limit_bytes`). A broker replays those logs
+into memory when it starts, so a large one can leave it restarting in a loop; see
+[broker memory](https://github.com/obzly/obzly/blob/main/docs/runbooks/broker-memory.md).
 
 Load it with Prometheus `rule_files:`, or wrap the `groups:` list in a `PrometheusRule` for the
 Prometheus Operator.

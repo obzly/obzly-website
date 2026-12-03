@@ -31,6 +31,42 @@ Warnings don't block an upgrade:
 - broker replicas behind (roll brokers one at a time);
 - a failed integrity audit (run `reconcile`; see [Backup & restore](/docs/operations/backup-restore/)).
 
+## Upgrading to v1.2.6
+
+v1.2.6 steadies memory on API replicas and brokers, counts the newest rows once, stops losing logs
+with an odd level, size or timestamp, and can take fields from log messages. It has two quick,
+additive migrations. Upgrade the Sites, then the control plane, then the probes, as usual.
+
+### What changes for you
+
+| Change | Who is affected | What to do |
+| --- | --- | --- |
+| **Brokers default to a 4Gi memory limit** (was 2Gi), in the Helm chart and `deploy/kubernetes/eks/ha/broker.yaml` | Every `ha` Site | **Before upgrading**, check that each node running a broker has room for 4Gi. Keep your own `broker.resources.limits.memory` if you set one. A broker replays its streams' Raft logs into memory at start, and one that runs out first restarts in a loop |
+| **Logs are kept instead of refused** for an unknown level, a message over the size limit or a bad timestamp | Searches and alerts that match on level or time | Such logs are stored as `info`, cut to fit or at the arrival time, with the original in `obzly_original_level`, `obzly_truncated_bytes` or `obzly_original_timestamp`. Empty messages are still refused. See [Send your first logs](/docs/getting-started/send-first-logs/#opentelemetry-otlp) |
+| **The Kubernetes agent config takes only level names as levels** | Kubernetes collectors whose logs carry values like `level=GOLD` or `"severity": "HIGH"` | Regenerate the agent config from **Data Sources** when convenient. The old one keeps working |
+| **Log parsing** (JSON and key=value messages into fields) | Nobody until it's turned on | Off for every project. A project admin turns it on in **Project settings → Log parsing**; see [Fields from log messages](/docs/how-to/promoted-fields/#fields-from-log-messages) |
+| **MCP `ingestion_status`** adds refused records | MCP clients that read it | A new `refused` list and `refusedWindowHours`; nothing is removed |
+
+### Upgrade step by step
+
+1. **Back up** as for any release (Postgres point-in-time recovery or a `pg_dump`, bucket
+   versioning on) and note your Helm revision.
+2. **Check readiness:** **Obzly settings → Updates** shows **Ready for the next version**, and no
+   broker is behind.
+3. **Make room for the brokers:** each broker node needs 4Gi free for the broker's limit.
+4. **Upgrade each Site.** Brokers restart one at a time, as in every upgrade, and the streams keep
+   their quorum on the other two. Workers and API replicas still on v1.2.5 during the roll behave as
+   before; newest rows are counted once as soon as both are on v1.2.6.
+5. **Upgrade the control plane**, then the probes.
+6. **Verify:** **Updates** shows v1.2.6 with the schema up to date; every broker is ready;
+   `obzly_broker_raft_log_bytes` stays at megabytes; the Ingestion status card shows no new refused
+   logs for level, size or time.
+
+If a broker keeps restarting with `OOMKilled` after the upgrade, raise its memory limit to the
+`recommendedLimit` its startup warning names. **Don't delete its Raft log files or its volume**: with
+other brokers behind, that can lose acknowledged batches. See
+[broker memory](https://github.com/obzly/obzly/blob/main/docs/runbooks/broker-memory.md).
+
 ## Upgrading to v1.2.5
 
 v1.2.5 adds long-running MCP queries, narrower MCP tokens, signed releases and fixes from a
@@ -131,6 +167,9 @@ None of these is needed, and each is safe to do later on its own:
 
 ## Releases that need action
 
+- **v1.2.6** (broker and API memory, newest rows counted once, logs no longer refused for an odd
+  level, size or timestamp, fields from log messages): see [Upgrading to v1.2.6](#upgrading-to-v126).
+  Brokers default to a 4Gi memory limit. Two quick migrations.
 - **v1.2.5** (long-running MCP queries, MCP token scope and activity, security review fixes,
   signed releases): see [Upgrading to v1.2.5](#upgrading-to-v125) for what can break and the steps.
   Upgrade the Sites (querier pods right after api pods), then the control plane, then the probes.

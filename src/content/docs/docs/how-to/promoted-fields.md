@@ -1,6 +1,6 @@
 ---
 title: Promoting fields
-description: Copy up to 12 log fields per project into typed columns for faster filters, group-bys and number ranges.
+description: Take fields from JSON and key=value log messages, and copy up to 12 fields per project into typed columns for faster filters.
 ---
 
 Custom log fields are stored together in one JSON column, so filtering on one means parsing every
@@ -9,6 +9,32 @@ filters and group-bys on that field then skip the JSON parsing, and number field
 filters (`>`, `>=`, `<`, `<=`).
 
 Each project can promote up to **12 fields**: **8 text** and **4 number** fields.
+
+## Fields from log messages
+
+A log's fields come from its OTLP attributes (record, scope and resource) or the plain HTTP API's
+`fields`. Two project settings, off by default, also take fields from the message itself, so an ID
+such as `orderId=A-1042` can be filtered, grouped and counted in the UI, in SQL mode and through
+MCP without changing the app. Turn them on in **Project settings → Log parsing** (project owner or
+admin). They apply to logs received afterwards.
+
+- **Parse JSON messages into fields:** a message that is a JSON object adds its keys. Nested
+  objects are joined with `_` down to three levels (`{"routing":{"selected":{"mid":"MID-1"}}}` gives
+  `routing_selected_mid`); deeper objects and arrays are stored as compact JSON text; `null` values
+  are skipped; numbers keep every digit.
+- **Parse key=value messages into fields:** a plain-text message such as
+  `Routing done purchaseId=5f2b9c0e rule=EU-cards mid=MID-204` adds `purchaseId`, `rule` and `mid`.
+  Values can be quoted. A URL's query string isn't split, the first value of a repeated key wins,
+  and only the first 16 KB of a message are read.
+
+For both, at most 64 fields of 1 KB each are taken from one message, and `message`, `msg`, `level`,
+`timestamp`, `@timestamp` and `@version` are skipped. The message itself is always stored whole, and
+a log's own attributes win over a parsed key with the same name. Names are normalized like any
+other field (`http.route` becomes `http_route`).
+
+Then promote the parsed fields you filter on most, as below. For a worked example (a Java payment
+service), see
+[searchable IDs in application logs](https://github.com/obzly/obzly/blob/main/docs/LOG_FIELDS.md).
 
 ## When to promote a field
 
