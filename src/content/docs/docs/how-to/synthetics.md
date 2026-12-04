@@ -103,6 +103,7 @@ Mark an assertion `severity: warn` to make its failure amber (Degraded) instead 
 | --- | --- | --- |
 | Interval | 180 s | At least 30 s |
 | Timeout | 10 s | 1 to 60 s, and no longer than the interval |
+| Retries | 1 | Up to 2; multi-step monitors default to 0. See [Retries and failure reasons](#retries-and-failure-reasons) |
 | Red when down from | 0 | How many failing locations make the monitor Down. `0` means half its locations (rounded up), at least 1 |
 | Locations | empty | The probe locations it runs from. Empty means every location |
 | Results go to | | A destination |
@@ -127,6 +128,30 @@ monitor while you were editing, your save is refused with a message to reload.
 
 From the monitors list, **Clone** creates a disabled copy named "… (copy)" with the same definition
 and secrets, and **Disable** / **Enable** pauses or resumes a monitor.
+
+## Retries and failure reasons
+
+A failed run is tried again 5 s later, `retries` times (default 1, at most 2), before it counts, so
+one slow or dropped request doesn't turn a location red or fire a Down alert. The last try is the
+run's result. Multi-step monitors default to 0, since their steps may change data. A retry that
+couldn't finish before the monitor's next run is skipped, and **Test** runs are never retried.
+Retries need probes on v1.2.7 or later.
+
+Every run that isn't green records why:
+
+| Reason | Meaning |
+| --- | --- |
+| `dns`, `dns_timeout`, `dns_answer` | The name didn't resolve, resolution timed out, or the answer wasn't the expected one |
+| `connection_refused`, `connection_reset`, `unreachable`, `connect_timeout` | No usable TCP connection |
+| `tls`, `tls_timeout`, `certificate` | The TLS handshake or the certificate |
+| `response_timeout`, `body_timeout`, `timeout` | No response in time, a body that didn't finish, or another timeout |
+| `http_status`, `assertion` | A status assertion, or another assertion, failed |
+| `packet_loss` | ICMP loss above the allowed share |
+| `blocked`, `config`, `unsupported` | An address probes may not reach, a secret with no value, or a check the probe can't run |
+
+A timeout's error names the phase it hit and how long the earlier ones took, for example "timed out
+after 10.0 s waiting for the response (DNS 4 ms, connect 85 ms, TLS 210 ms; request sent)". Runs
+from older probes show a reason guessed from their error text.
 
 ## Health status
 
@@ -202,7 +227,9 @@ settings reach the Site **within 5 minutes**.
 - **Monitor detail** opens as a panel from the right when you click a monitor: uptime, p50/p95/p99,
   last run, certificate days left; availability by location; response time by location; where the
   time goes per phase; an availability heatmap by location and hour; failure reasons; certificate
-  details; ICMP round trip and loss; a locations table; and recent runs, each opening its waterfall,
+  details; ICMP round trip and loss; a locations table; and recent runs (the newest, plus earlier
+  failures in the range). Filter them by location, result (including passed on retry), status code
+  and reason, or sort by time, code or duration. Each opens its reason, every try, the waterfall,
   assertions and response snippet. Actions: **Run now**, **Edit**, **Clone**, **Disable**. A
   **Dependencies** panel lists its parents and children.
 
@@ -211,7 +238,8 @@ settings reach the Site **within 5 minutes**.
 The probe sends metrics labelled `check_id`, `check`, `type`, `location`, `probe` and `target`, and
 one log line per run (`service.name=obzly-probe`, level `info`, `warn` or `error`) with every
 assertion, the status and headers, the timing waterfall, the first 1 KB of the response, the
-resolved IPs, the certificate details and any error.
+resolved IPs, the certificate details and any error, plus the failure `reason` and, for a retried
+run, `attempts` and each failed try.
 
 | Metric | Meaning |
 | --- | --- |
@@ -279,6 +307,7 @@ monitors:
       - json: {path: $.status, equals: ok}
     tls:
       warn_days: 21
+    retries: 2                  # tried again 5 s later, up to twice, before it counts
     locations: [edge-north, edge-south, office-pier]
     alerts: {channels: ["#payments-oncall"], notify: down, cert_days: 14, repeat: 1h}
 

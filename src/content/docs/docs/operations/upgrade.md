@@ -31,6 +31,35 @@ Warnings don't block an upgrade:
 - broker replicas behind (roll brokers one at a time);
 - a failed integrity audit (run `reconcile`; see [Backup & restore](/docs/operations/backup-restore/)).
 
+## Upgrading to v1.2.7
+
+v1.2.7 retries a failed synthetics run before it counts, records why runs fail, shows who sent
+refused logs, and stops metric label lookups missing new values. It has two additive migrations.
+Upgrade the Sites, then the control plane, then the probes.
+
+### What changes for you
+
+| Change | Who is affected | What to do |
+| --- | --- | --- |
+| **A failed synthetics run is retried** 5 s later, once by default, before it counts. Multi-step monitors don't retry by default | Monitors and Down alerts, once the probes are upgraded | Nothing, or set `retries: 0` (editor or YAML) to keep the old behaviour. Older probes ignore the setting |
+| **Metric label lookups read the series stream** when a project's label index has left values out | Projects whose index reached its 2,000,000-row cap | Nothing |
+| **The label index keeps a value 7 days after it was last seen** (was: as long as rollups). A lookup without a start, such as a dashboard filter, offers values seen in the last 7 days | Anyone picking label values older than that | Give the lookup a start time. The first retention pass after the upgrade deletes the older rows |
+| **Ingestion status keeps samples** of refused records, with up to 20 fields, for a week | Everyone with access to the project can see them, as with its logs | Nothing, but know they are there |
+| **Collector configs drop blank log lines** | Kubernetes and Docker collectors | Regenerate the config from **Data Sources** when convenient. The old one keeps working |
+| **`obzly_broker_memory_limit_bytes` comes from brokers only** | Dashboards or alerts that read it from other pods, where it was always 0 | Nothing |
+
+### Upgrade step by step
+
+1. **Back up** as for any release (Postgres point-in-time recovery or a `pg_dump`, bucket
+   versioning on) and note your Helm revision.
+2. **Check readiness:** **Obzly settings → Updates** shows **Ready for the next version**.
+3. **Upgrade each Site.** One migration adds an index on the metric label index: a few seconds on a
+   full one, holding that index's writes meanwhile. The other adds a table. Coming from v1.2.5 or
+   older, read [Upgrading to v1.2.6](#upgrading-to-v126) too, for the brokers' 4Gi limit.
+4. **Upgrade the control plane**, then the probes.
+5. **Verify:** **Updates** shows v1.2.7 with the schema up to date, and each probe reports the new
+   version.
+
 ## Upgrading to v1.2.6
 
 v1.2.6 steadies memory on API replicas and brokers, counts the newest rows once, stops losing logs
@@ -167,6 +196,9 @@ None of these is needed, and each is safe to do later on its own:
 
 ## Releases that need action
 
+- **v1.2.7** (synthetics retries and failure reasons, refused logs by source, metric label
+  lookups): see [Upgrading to v1.2.7](#upgrading-to-v127). Upgrade the probes to get retries. Two
+  migrations.
 - **v1.2.6** (broker and API memory, newest rows counted once, logs no longer refused for an odd
   level, size or timestamp, fields from log messages): see [Upgrading to v1.2.6](#upgrading-to-v126).
   Brokers default to a 4Gi memory limit. Two quick migrations.
