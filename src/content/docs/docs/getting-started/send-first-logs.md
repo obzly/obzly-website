@@ -56,8 +56,12 @@ Obzly keeps odd logs instead of refusing them, and marks what it changed in a fi
 | Message over the project's size limit | Cut to fit | `obzly_truncated_bytes` |
 | Timestamp more than 5 minutes ahead, or before 1700 or from 2200 on | The arrival time | `obzly_original_timestamp` |
 
-A log with an empty message is still refused (`MESSAGE_EMPTY`). Spans and samples dated before 1700
-or from 2200 on are dropped (`INVALID_TIMESTAMP`). Both are counted on the Ingestion status card.
+A log with an empty or whitespace-only message is still refused (`MESSAGE_EMPTY`). These are
+usually blank lines between the parts of a stack trace, and the Kubernetes and Docker collector
+configs from **Data Sources** drop them before sending. Spans and samples dated before 1700
+or from 2200 on are dropped (`INVALID_TIMESTAMP`). Both are counted on the Ingestion status card. For records refused one by one, such as empty
+messages, the card names their sources; click a reason for what it means, how to stop it, and
+samples of the newest refused records, each linking to Logs around it.
 A JSON message keeps long numbers exactly, and an OTLP body that is a map or a list is stored as
 JSON.
 

@@ -185,7 +185,7 @@ Every tool below is read-only. On a [multi-site](#multi-site) control plane each
 
 | Tool | What it does |
 | --- | --- |
-| `ingestion_status` | Sources sending to a project with each signal's health (sending, quiet, stopped), last seen and recent rate, plus records refused in the last 24 hours by signal and reason. Use it when data seems missing |
+| `ingestion_status` | Sources sending to a project with each signal's health (sending, quiet, stopped), last seen and recent rate, plus records refused in the last 24 hours by signal and reason, with their sources. Use it when data seems missing |
 | `inventory_summary` | [Infrastructure](/docs/how-to/infrastructure/) counts by kind, health and state, per project |
 | `list_assets` | Infrastructure assets, worst health first, with health reasons and latest CPU, memory and disk |
 | `get_asset` | One asset with its attributes, parents, node, children and recent changes |

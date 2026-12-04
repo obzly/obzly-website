@@ -133,6 +133,7 @@ import Marketing from '../layouts/Marketing.astro';
 					<li><b>Your own locations</b>: <code>obzly-probe</code> runs as a Linux service, a container or a Helm release, inside your network or out on the internet.</li>
 					<li><b>Probe groups</b>: several instances per location share the monitors. If one stops, the others take over within a minute.</li>
 					<li><b>Test</b> runs an unsaved monitor from every location in seconds, with a timing waterfall from DNS to transfer.</li>
+					<li><b>Fewer false alarms</b>: a failed run is retried before it counts, and every failed run says why, from DNS to a response timeout.</li>
 					<li><b>Folders and dependencies</b>: while a parent is down its children show Impacted and their alerts stay quiet, so an outage pages once.</li>
 					<li><b>Alerts per monitor</b> through the shared channels: down, degraded, or a certificate about to expire.</li>
 					<li><b>YAML import and export</b> with a preview, for reviewing monitors in git.</li>
