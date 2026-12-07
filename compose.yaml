@@ -23,7 +23,7 @@ services:
 
   mockup:
     profiles: [mockup]
-    image: nginx:1.31.8-alpine
+    image: nginx:1.31.10-alpine
     ports:
       - "8081:80"
     volumes:
