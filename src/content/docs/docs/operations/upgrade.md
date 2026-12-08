@@ -31,6 +31,32 @@ Warnings don't block an upgrade:
 - broker replicas behind (roll brokers one at a time);
 - a failed integrity audit (run `reconcile`; see [Backup & restore](/docs/operations/backup-restore/)).
 
+## Upgrading to v1.3.0
+
+v1.3.0 lets a Site that isn't public take AI telemetry (Claude Code, LLM apps, an AI provider's
+export) through the control plane, and gives logs sent without a level the level in their JSON
+message. It has one additive migration (`sites.ingest_relay_enabled`, off by default). Nothing
+changes until you turn the relay on.
+
+### What changes for you
+
+| Change | Who is affected | What to do |
+| --- | --- | --- |
+| **Ingest relay, off by default per Site** | Multi-site installs with Sites senders can't reach | Upgrade the Sites first: a Site older than v1.3.0 ignores the relay's signature and checks only the key. Then turn it on per Site; see [Send through the control plane](/docs/deploy/multi-site/#send-telemetry-through-the-control-plane) |
+| **Control plane ingress and WAF** | Control planes that will relay | Allow `POST /ingest/*`, and exclude that path from any WAF bot or AI-crawler rule, since an AI provider's export comes from its own network |
+| **New API key scope, Send via control plane** (`relay`) | Keys used through the relay | Data Sources → Claude Code or LLM app adds it for you. Existing keys and direct ingest are unchanged |
+| **Logs without a level take their JSON message's level** | Projects that parse JSON messages | Such logs were shown as info; now they show the message's `level` (or `severity`, `loglevel`, ...). A level the sender set still wins. Check alerts that count errors or warnings on these projects |
+
+### Upgrade step by step
+
+1. **Back up** as for any release (Postgres point-in-time recovery or a `pg_dump`, bucket
+   versioning on) and note your Helm revision.
+2. **Check readiness:** **Obzly settings → Updates** shows **Ready for the next version**.
+3. **Upgrade each Site**, then **the control plane**, then the probes. The migration is quick.
+4. **Verify:** **Updates** shows v1.3.0 with the schema up to date.
+5. **Only then**, if you need it, open the control plane's ingress for `POST /ingest/*` and turn on
+   the relay for the Sites that need it.
+
 ## Upgrading to v1.2.7
 
 v1.2.7 retries a failed synthetics run before it counts, records why runs fail, shows who sent
@@ -196,6 +222,9 @@ None of these is needed, and each is safe to do later on its own:
 
 ## Releases that need action
 
+- **v1.3.0** (telemetry for private Sites through the control plane, log levels from JSON
+  messages): see [Upgrading to v1.3.0](#upgrading-to-v130). One migration. Upgrade Sites before
+  turning the relay on.
 - **v1.2.7** (synthetics retries and failure reasons, refused logs by source, metric label
   lookups): see [Upgrading to v1.2.7](#upgrading-to-v127). Upgrade the probes to get retries. Two
   migrations.

@@ -32,6 +32,11 @@ For both, at most 64 fields of 1 KB each are taken from one message, and `messag
 a log's own attributes win over a parsed key with the same name. Names are normalized like any
 other field (`http.route` becomes `http_route`).
 
+With JSON parsing on, a log that arrived without a level (no OTLP severity, no `level` on the
+HTTP API) takes the message's: the first of `level`, `severity`, `loglevel`, `log_level`,
+`levelname` or `log.level`, case ignored, and pino's numeric levels 10 to 60. A level the sender
+set always wins, and an unknown one leaves the log at info.
+
 Then promote the parsed fields you filter on most, as below. For a worked example (a Java payment
 service), see
 [searchable IDs in application logs](https://github.com/obzly/obzly/blob/main/docs/LOG_FIELDS.md).

@@ -419,6 +419,10 @@ export OTEL_LOG_USER_PROMPTS="1"
 Keep `OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE="cumulative"`. Claude Code defaults to
 delta temporality, which Obzly's metrics ingest doesn't handle.
 
+If the Site isn't reachable from where Claude Code runs, tick **Send through the control plane**:
+the endpoint becomes `https://<control plane>/ingest/<siteId>`. See
+[Send telemetry through the control plane](/docs/deploy/multi-site/#send-telemetry-through-the-control-plane).
+
 :::note[Cost is an estimate]
 The cost shown is Claude Code's API-equivalent price. On Pro, Max or Team plans it is not what
 you are billed, and remaining quota isn't exported.
