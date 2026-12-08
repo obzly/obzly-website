@@ -184,6 +184,31 @@ ALB: `alb.ingress.kubernetes.io/load-balancer-attributes: idle_timeout.timeout_s
 slow search ends in a `504` at 60 seconds.
 :::
 
+## Send telemetry through the control plane
+
+Claude Code, LLM apps and an AI provider's own OTLP export send from wherever they run, usually the
+internet. A Site that isn't public can still take their data through the control plane's relay
+(from v1.3.0):
+
+1. **Obzly settings → Sites → edit the Site → Accept telemetry through the control plane** (root
+   admin).
+2. In the project, **Data Sources → Claude Code** or **LLM app → Send through the control plane**.
+   The endpoint becomes `https://<control plane>/ingest/<siteId>`, and the key gets the **Send via
+   control plane** scope (a new key is created with it, or an existing one has it added).
+3. Senders use OTLP over HTTP (`OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf`, which the generated
+   configs set). gRPC isn't relayed.
+
+The control plane checks the key's shape, limits each sender address and the export size, and
+forwards the export with a short-lived signed header. It keeps nothing it relays. The Site accepts
+a relayed export only with a valid signature and only for a key with the relay scope; a key
+without it gets `403`, and still works sent directly. A project's allowed IPs are checked against
+the real sender's address.
+
+The control plane's ingress must allow `POST /ingest/*`. If a WAF in front of it blocks bots or AI
+crawlers, exclude that path from those rules. Limits are `INGEST_RELAY_MAX_MB` and
+`INGEST_RELAY_REQUESTS_PER_SECOND` (see [Configuration](/docs/reference/configuration/#multi-site)).
+Probes and collectors still send to the Site directly.
+
 ## Operating multi-site
 
 - **Upgrades**: upgrade each Site first and the control plane last. The control plane ships the UI

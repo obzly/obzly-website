@@ -30,7 +30,7 @@ your team. Besides its own IDs and keys, each project has its own:
 
 ## API keys and usage tracking
 
-Every API key can send data. Two scopes are opt-in when you create or edit a key:
+Every API key can send data. Three scopes are opt-in when you create or edit a key:
 
 - **Read metrics and traces**: reads the project's metrics and traces through the
   [PromQL and Jaeger APIs](/docs/how-to/grafana-promql/), for example from Grafana. Use a
@@ -38,6 +38,9 @@ Every API key can send data. Two scopes are opt-in when you create or edit a key
 - **Cloud data**: lets a [cloud connection](/docs/how-to/cloud-cost-posture/)'s probe post cost,
   advice and posture data. Only for the key a cloud connection uses. Keys from before v1.2.5 keep
   it; untick it on keys that aren't probe keys.
+- **Send via control plane**: lets the key send through the control plane's
+  [ingest relay](/docs/deploy/multi-site/#send-telemetry-through-the-control-plane) to a Site its
+  senders can't reach. Data Sources → Claude Code and LLM app add it for you.
 
 Every key shows when it was last used. A dedicated view lists keys that have gone unused for 7 or
 more days, so you can clean them up in bulk. Deleting keys, one or many, asks for an MFA

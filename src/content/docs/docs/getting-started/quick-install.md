@@ -22,7 +22,7 @@ SBOMs and build provenance. To check the installer before running it, with
 [cosign](https://docs.sigstore.dev/cosign/system_config/installation/) v3 or later:
 
 ```bash
-VERSION=v1.2.7
+VERSION=v1.3.0
 curl -fsSL --remote-name-all \
   "https://github.com/obzly/obzly/releases/download/${VERSION}/"{checksums.txt,checksums.txt.sigstore.json,install-obzly.sh}
 cosign verify-blob checksums.txt --bundle checksums.txt.sigstore.json \
@@ -74,12 +74,12 @@ them after `sudo`:
 
 ```bash
 curl -sSL https://github.com/obzly/obzly/releases/latest/download/install-obzly.sh \
-| sudo OBZLY_IMAGE_TAG=v1.2.7 OBZLY_HTTP_PORT=8080 bash
+| sudo OBZLY_IMAGE_TAG=v1.3.0 OBZLY_HTTP_PORT=8080 bash
 ```
 
 | Variable | Default | What it does |
 | --- | --- | --- |
-| `OBZLY_IMAGE_TAG` | the installer's release (for example `v1.2.7`) | Image tag to install |
+| `OBZLY_IMAGE_TAG` | the installer's release (for example `v1.3.0`) | Image tag to install |
 | `OBZLY_HTTP_PORT` | `4005` | Host port for the web UI, API and OTLP/HTTP |
 | `OBZLY_OTLP_PORT` | `4317` | Host port for the OTLP gRPC receiver |
 | `ADMIN_EMAIL` | `admin` (`superadmin` for a control plane) | Login of the bootstrap admin account. Only applied on the first install; edit `.env` later to change it |
