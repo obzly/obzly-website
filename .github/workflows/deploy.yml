@@ -24,7 +24,7 @@ jobs:
           persist-credentials: false
       - uses: withastro/action@a8b97df764791eb61fbf3338ef713b0e61ae05c5 # v6.1.4
         with:
-          node-version: 26.12.1
+          node-version: 26.15.0
 
   deploy:
     if: github.event_name != 'pull_request'
