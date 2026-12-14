@@ -84,6 +84,22 @@ above, so load those first.
 every replica reports, so aggregate them with `max()`, not `sum()`.
 :::
 
+## Health checks
+
+**Obzly settings → Health** checks Obzly itself on each Site (from v1.3.1); a control plane shows
+every Site. The checks are:
+
+| Area | Checks |
+| --- | --- |
+| Processes | Replicas, Memory, Disk |
+| Data path | Ingest, Ingest buffer, Queries, Compaction, Uploads to object storage, Stored data |
+| Dependencies | Database connections, Valkey, Object storage |
+| Limits and delivery | Metric label index, Alert delivery |
+
+**Alerts are on by default:** when a check fails for 5 minutes, every channel open to all projects
+is notified. Choose other channels, or none, on the same page. A Site that is completely down can't
+report itself, so keep an outside check on it too.
+
 ## Upgrade status
 
 **Obzly settings → Updates** lists each deployment (on a control plane, the control plane and

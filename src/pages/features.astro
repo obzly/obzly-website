@@ -31,6 +31,7 @@ import Marketing from '../layouts/Marketing.astro';
 					<li><b>More ways to look</b>: chart any search or SQL result (then save it to a dashboard or alert on it), time heatmaps, compare two ranges, and <b>Explain this spike</b>.</li>
 					<li><b>Pattern trends and Volume &amp; noise</b>: which patterns grow, which are noise, and sampling rules to keep the noisy ones in check.</li>
 					<li><b>Web analytics</b> from the access logs you already send (nginx, Apache, Envoy, Traefik, IIS): visitors, URLs, 404s, referrers, browsers and countries, with client IPs truncated by default.</li>
+					<li><b>AWS sources</b>: CloudWatch, CloudTrail, load balancer, WAF, S3 and Firehose, each with its collector config and a least-access IAM policy.</li>
 					<li><b>Promoted fields</b>: up to 12 per project become typed columns for fast filters and number ranges.</li>
 					<li><b>Fields from messages</b>: optional parsing of JSON and <code>key=value</code> messages turns IDs in your app's logs into fields you can filter, group and count.</li>
 					<li><b>Wide searches</b> read newest-first and stop once the page is full. Searching for an ID skips every segment whose bloom filter lacks it.</li>
@@ -130,6 +131,7 @@ import Marketing from '../layouts/Marketing.astro';
 				<h2>Know an endpoint is down before your users do</h2>
 				<ul>
 					<li><b>Checks</b>: HTTP with assertions on status, latency, headers and JSON; TLS certificates (expiry, chain, protocol, self-signed allowed per monitor); TCP; DNS; ICMP.</li>
+					<li><b>Browser checks</b>: load a page in Chromium, track Web Vitals and keep a screenshot when a run fails.</li>
 					<li><b>Your own locations</b>: <code>obzly-probe</code> runs as a Linux service, a container or a Helm release, inside your network or out on the internet.</li>
 					<li><b>Probe groups</b>: several instances per location share the monitors. If one stops, the others take over within a minute.</li>
 					<li><b>Test</b> runs an unsaved monitor from every location in seconds, with a timing waterfall from DNS to transfer.</li>
@@ -252,6 +254,7 @@ import Marketing from '../layouts/Marketing.astro';
 					<li><b>Alert rules</b> over metrics (PromQL), logs (counts of a search, optionally per field) or traces (count, errors, latency percentiles).</li>
 					<li><b>Severity</b> (Critical, High, Medium, Low), a runbook description, <b>for durations, repeat intervals, labels</b> and a live preview.</li>
 					<li><b>Notifications</b> to webhooks, Slack, PagerDuty or email, through an outbox with retries and silences. About 15 seconds from rule to notification.</li>
+					<li><b>Grouped alerts</b> that fire together as one message, and <b>health checks</b> that tell you when Obzly itself is in trouble.</li>
 					<li><b>Channels and email</b> are set up once in Obzly settings and shared by every project. On a control plane they are central, and each Site keeps a copy so alerts still go out if the control plane is down.</li>
 					<li><b>Message templates</b>: edit what email, Slack, PagerDuty and webhooks send, for the whole organisation or one channel, with a live preview and a test send.</li>
 					<li><b>Incidents</b> group error logs, failed spans and their shared traces, show the impact by service, and can notify a project's channels when one opens and ends.</li>
