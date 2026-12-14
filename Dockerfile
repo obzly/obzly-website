@@ -7,7 +7,7 @@ RUN npm ci --no-fund --no-audit
 COPY . .
 RUN npm run build
 
-FROM nginx:1.31.8-alpine
+FROM nginx:1.31.10-alpine
 COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /site/dist /usr/share/nginx/html
 EXPOSE 80
