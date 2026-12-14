@@ -35,8 +35,9 @@ Warnings don't block an upgrade:
 
 v1.3.2 adds seven AWS data sources, stops a false Compaction health alarm on JetStream Sites and no
 longer stores empty log attributes as `<nil>`. It has no new migrations or settings. Upgrade the
-Sites, then the control plane, then the probes. **Coming from v1.3.0, read
-[Upgrading to v1.3.1](#upgrading-to-v131) too**, or go straight to v1.3.2 and follow both.
+Sites, then the control plane, then the probes. **Coming from v1.3.0, upgrade to v1.3.1 first**
+(see [Upgrading to v1.3.1](#upgrading-to-v131)): releases roll forward one version at a time.
+The Compaction alarm may show in between.
 
 | Change | Who is affected | What to do |
 | --- | --- | --- |
