@@ -129,6 +129,42 @@ monitor while you were editing, your save is refused with a message to reload.
 From the monitors list, **Clone** creates a disabled copy named "… (copy)" with the same definition
 and secrets, and **Disable** / **Enable** pauses or resumes a monitor.
 
+## Browser checks
+
+A **Browser** monitor (from v1.3.1) opens one page in Chromium, on a probe that has a browser, and
+checks what a visitor would see. There are no scripted steps such as clicks or sign-ins.
+
+- **Options:** URL, desktop or mobile viewport, request headers (with `${env:NAME}` secrets; sent
+  only to the page's own origin), TLS verification, interval (default 300 s, at least 60 s), timeout
+  (default 30 s, at most 60 s), and what to wait for: the load event, network idle or a CSS selector.
+- **Assertions**, each failing or warning: the page's status, element exists, page text contains,
+  title contains, load time, LCP, CLS and no uncaught page errors.
+- **Results:** the usual metrics plus Web Vitals (LCP, FCP, TTFB and CLS). The run's log lists the
+  final URL and title, request count, console errors, page errors and failed requests.
+- **Failure screenshots:** a failed run keeps a JPEG of the viewport for 14 days
+  (`SYNTHETICS_SCREENSHOT_RETENTION_DAYS`). A picture can show personal data and can't be redacted,
+  so turn it off per monitor if needed (`browser.screenshot: false`). Anyone who can read the
+  project can see it. The control plane's ingest relay doesn't carry screenshots yet.
+
+```yaml
+- name: shop-front
+  type: browser
+  interval: 300s
+  request:
+    url: https://shop.harborline.example/
+  browser:
+    viewport: mobile
+    wait_for: selector
+    selector: "#product-list"
+  assertions:
+    - element: {path: "#add-to-cart", exists: true}
+    - lcp_ms: {below: 2500, severity: warn}
+    - page_errors: {none: true}
+```
+
+A location without a working browser doesn't run the monitor, and never counts it as up. See
+[Probes with a browser](/docs/deploy/probe/#probes-with-a-browser).
+
 ## Retries and failure reasons
 
 A failed run is tried again 5 s later, `retries` times (default 1, at most 2), before it counts, so

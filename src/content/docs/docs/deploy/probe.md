@@ -81,7 +81,7 @@ docker run -d --name obzly-probe --restart unless-stopped \
   -e OBZLY_PROBE_INSTANCE=edge-north-1 \
   -e OBZLY_PROBE_HEALTH_ADDR=:8080 \
   -v obzly-probe:/var/lib/obzly-probe \
-  ghcr.io/obzly/obzly-probe:v1.3.0
+  ghcr.io/obzly/obzly-probe:v1.3.2
 ```
 
 The image is distroless and runs as a non-root user. Images are tagged `v<version>`; use the same
@@ -157,6 +157,37 @@ podLabels:
 
 EKS Pod Identity needs no annotation, only an association with the service account.
 
+## Probes with a browser
+
+[Browser checks](/docs/how-to/synthetics/#browser-checks) need a browser beside the probe (from
+v1.3.1). **Synthetics → Probe groups → Add probe group** asks whether the group needs one, gives the
+command with the token filled in, and shows when the probe connects and whether its browser works.
+The browser shares the probe's network and nothing else: not its token, the ingest keys or a cloud
+identity. Plan for up to 1 GiB of memory per page open at once.
+
+- **Docker:**
+
+  ```bash
+  curl -fsSLO https://github.com/obzly/obzly/releases/latest/download/compose.browser.yaml
+  curl -fsSLO https://github.com/obzly/obzly/releases/latest/download/seccomp-browser.json
+  (umask 077 && cat > .env) <<'ENV'
+  OBZLY_CONTROL_PLANE_URL=https://obzly.harborline.example
+  OBZLY_PROBE_TOKEN=obz_prb_...
+  ENV
+  docker compose -f compose.browser.yaml up -d
+  ```
+
+- **Kubernetes:** add `--set browsers.chromium.enabled=true` to the Helm command. The cluster must be
+  able to pull `docker.io/chromedp/headless-shell`.
+- **Linux service:** install Chromium, Chrome or Edge yourself and set `OBZLY_PROBE_CHROMIUM_PATH` to
+  its path when you run `install.sh`.
+
+Chromium runs pages in its own sandbox, which needs unprivileged user namespaces. The chart runs the
+browser container (never the probe's) with an `Unconfined` seccomp profile, which the Pod Security
+`baseline` and `restricted` levels refuse; there, install
+`deploy/probe/seccomp-browser.json` on the nodes and use it as a `Localhost` profile. See
+[the sandbox](https://github.com/obzly/obzly/blob/main/docs/SYNTHETICS.md#the-sandbox).
+
 ## Environment variables
 
 The probe reads only these (see also
@@ -171,6 +202,10 @@ The probe reads only these (see also
 | `OBZLY_PROBE_MAX_CONCURRENCY` | `256` | Checks run at once |
 | `OBZLY_PROBE_TASK_WAIT` | `25s` | Long-poll for editor **Test** runs, 1 to 55 seconds |
 | `OBZLY_PROBE_DENY_CIDRS` | empty | Comma-separated CIDRs monitors may never reach |
+| `OBZLY_PROBE_CHROMIUM_URL` | unset | DevTools address of a browser beside the probe (loopback only); the Helm chart and Compose file set it |
+| `OBZLY_PROBE_CHROMIUM_PATH` | unset | Instead: a Chromium, Chrome or Edge installed on the host |
+| `OBZLY_PROBE_BROWSER_CONCURRENCY` | `1` | Pages open at once (1 to 16) |
+| `OBZLY_PROBE_BROWSER_SANDBOX` | `on` | `off` runs pages without Chromium's sandbox; only for pages you trust |
 | `OBZLY_PROBE_HEALTH_ADDR` | off | For example `:8080` serves `/healthz`: `200` once the probe has a configuration and the control plane answered recently |
 
 Values for a monitor's `${env:NAME}` placeholders that aren't stored on the monitor are read from

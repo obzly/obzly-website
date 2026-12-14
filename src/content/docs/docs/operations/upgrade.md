@@ -31,6 +31,54 @@ Warnings don't block an upgrade:
 - broker replicas behind (roll brokers one at a time);
 - a failed integrity audit (run `reconcile`; see [Backup & restore](/docs/operations/backup-restore/)).
 
+## Upgrading to v1.3.2
+
+v1.3.2 adds seven AWS data sources, stops a false Compaction health alarm on JetStream Sites and no
+longer stores empty log attributes as `<nil>`. It has no new migrations or settings. Upgrade the
+Sites, then the control plane, then the probes. **Coming from v1.3.0, read
+[Upgrading to v1.3.1](#upgrading-to-v131) too**, or go straight to v1.3.2 and follow both.
+
+| Change | Who is affected | What to do |
+| --- | --- | --- |
+| **The Compaction health check** raised a false warning after 1 hour and a critical after 6 on v1.3.1 | Sites that use JetStream | Nothing. It clears once the workers are upgraded |
+| **A log field sent without a value** is left out instead of stored as the text `<nil>` | Searches or alerts that match `<nil>` | Change them to look for the field being absent. Logs already stored keep the text |
+| **Generated collector configs use OpenTelemetry Collector Contrib 0.166.0** | New or regenerated configs | Nothing. Running collectors keep working |
+| **SQL Server** on 0.166.0 reports `sqlserver.database.backup_or_restore.rate` per database | Charts and alerts that expect one series | Sum it, after you regenerate that config |
+
+## Upgrading to v1.3.1
+
+v1.3.1 fixes queries missing rows while compaction ran, makes Obzly check its own health, groups
+alerts and adds browser monitors. Sites and the control plane run new migrations. Upgrade the Sites,
+then the control plane, then the probes.
+
+:::caution[It alerts by default]
+Each Site checks itself and notifies **every channel open to all projects** when a check fails for
+5 minutes. Open **Obzly settings → Health** right after the upgrade: a check that is already failing
+will notify. You can choose other channels, or none, there. See
+[Health checks](/docs/operations/monitoring/#health-checks).
+:::
+
+### What changes for you
+
+| Change | Who is affected | What to do |
+| --- | --- | --- |
+| **Health checks and their alerts**, on by default | Everyone with a channel open to all projects | Choose channels, or none, in **Settings → Health** |
+| **Alerts that fire together arrive as one message** by email, Slack and webhooks whose template uses `.Alerts` or `.AlertCount` | Alert receivers that expect one message per alert | Clear **Send alerts that fire together as one message** on the rule. PagerDuty and other webhooks are unchanged |
+| **Replaced and expired segments are deleted 15 minutes later**, so running queries can finish | Object storage | Allow for about 15 minutes of retired segments |
+| **Browser monitors**, opt-in | Probes that will run them | Upgrade the probes and give them a browser; see [Probes with a browser](/docs/deploy/probe/#probes-with-a-browser). For failure screenshots the Site's ingress must allow `POST /v1/synthetics/screenshots` from probes |
+| **Queriers use `DATABASE_DSN`** to tell a replaced segment from a lost one | Querier deployments without it | The Helm chart sets it already. Otherwise set it |
+
+### Upgrade step by step
+
+1. **Back up** as for any release (Postgres point-in-time recovery or a `pg_dump`, bucket
+   versioning on) and note your Helm revision.
+2. **Check readiness:** **Obzly settings → Updates** shows **Ready for the next version**.
+3. **Upgrade each Site**, then **the control plane**, then the probes. Executors still on the old
+   release behave as before until they are replaced.
+4. **Open Settings → Health** and choose who is notified.
+5. **Verify:** **Updates** shows the new version with the schema up to date, and
+   `obzly_query_stale_fragments_total` and `obzly_promql_replans_total` stay near zero.
+
 ## Upgrading to v1.3.0
 
 v1.3.0 lets a Site that isn't public take AI telemetry (Claude Code, LLM apps, an AI provider's
@@ -222,6 +270,9 @@ None of these is needed, and each is safe to do later on its own:
 
 ## Releases that need action
 
+- **v1.3.2** (AWS data sources, fixes): see [Upgrading to v1.3.2](#upgrading-to-v132). No migrations.
+- **v1.3.1** (health checks that alert by default, grouped alerts, browser monitors, query fix): see
+  [Upgrading to v1.3.1](#upgrading-to-v131). New migrations.
 - **v1.3.0** (telemetry for private Sites through the control plane, log levels from JSON
   messages): see [Upgrading to v1.3.0](#upgrading-to-v130). One migration. Upgrade Sites before
   turning the relay on.

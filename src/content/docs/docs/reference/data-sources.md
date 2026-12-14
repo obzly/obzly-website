@@ -5,7 +5,7 @@ description: The built-in Data Sources catalog, what each entry generates, and h
 
 Obzly speaks OTLP over gRPC and HTTP, so anything that exports OpenTelemetry can send it logs,
 traces and metrics without a proprietary client library. For common infrastructure you don't
-instrument yourself, each project's **Data Sources** page has a catalog of 39 sources. Pick one
+instrument yourself, each project's **Data Sources** page has a catalog of 61 sources. Pick one
 and Obzly generates a ready-to-run config, with an API key already filled in.
 
 ## How a generated config works
@@ -42,7 +42,7 @@ Collector-based configs share a few conventions:
 - **Resource detection.** A `resource_detection` processor fills in cloud and host attributes
   (`cloud.provider`, `cloud.region`, `host.name`, `os.type` and so on) from wherever the
   collector runs. Values you set in `OTEL_RESOURCE_ATTRIBUTES` win over detected ones.
-- **Pinned image.** Collector configs use `otel/opentelemetry-collector-contrib:0.161.0`, a
+- **Pinned image.** Collector configs use `otel/opentelemetry-collector-contrib:0.166.0`, a
   version known to work when the config was generated. Check for newer collector releases before
   deploying to production.
 
@@ -66,6 +66,21 @@ Attribute names are normalized on arrival (`k8s.pod.name` is stored as `k8s_pod_
 | VMware vCenter | Host, VM and datastore metrics (CPU, memory, disk, network) via the vSphere API |
 | Consul | Agent and cluster metrics (raft, catalog, health checks) via its Prometheus endpoint |
 | etcd | Cluster metrics (leader changes, proposal latency, DB size) via its Prometheus endpoint |
+
+### Cloud
+
+From v1.3.2, each of these gives you the collector config, a Compose file and an IAM policy with only
+the access it needs. S3 sources read new files through an SQS queue the bucket notifies.
+
+| Source | What it collects |
+| --- | --- |
+| AWS CloudWatch | Any log group (Lambda, ECS, RDS, API Gateway) and the metrics of AWS services |
+| AWS CloudTrail | Who did what in the account: API calls, console sign-ins and denied requests, from S3 or CloudWatch Logs |
+| AWS Application Load Balancer | Access logs from S3: status, response time and target of each request. [Web analytics](/docs/how-to/web-analytics/) reads them too |
+| AWS WAF | Allowed and blocked requests with the rule, client IP, country and URL, from S3 or CloudWatch Logs |
+| AWS S3 access logs | Every request to a bucket; Web analytics reads them too |
+| AWS S3 files | Logs that any app or AWS service writes to a bucket, as text or JSON |
+| Amazon Data Firehose | AWS pushes to your collector, which needs a public HTTPS address on port 443; the Compose file can include Caddy with a Let's Encrypt certificate |
 
 ### Web servers
 
@@ -108,6 +123,11 @@ Attribute names are normalized on arrival (`k8s.pod.name` is stored as `k8s_pod_
 | JVM (Java application) | Heap, GC and thread metrics from any JVM app via JMX, with no code changes |
 | Apache Flink | Job, task and checkpoint metrics via the JobManager REST API |
 | Apache Spark | Application, executor and stage metrics via the Spark REST API |
+
+### Languages
+
+Instrumentation guides for Browser JavaScript, C++, .NET, Erlang / Elixir, Go, Java, Kotlin, Node.js,
+PHP, Python, Ruby, Rust and Swift, and the OpenTelemetry Operator for Kubernetes.
 
 ### AI tools
 

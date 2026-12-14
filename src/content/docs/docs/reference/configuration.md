@@ -158,6 +158,7 @@ Both are set up in **Obzly settings → Notifications & alerting**, not in the e
 
 | Variable | Default | Description |
 | --- | --- | --- |
+| `SYNTHETICS_SCREENSHOT_RETENTION_DAYS` | `14` | Browser monitors' failure screenshots older than this are deleted; a project also keeps at most its newest 2000 |
 | `INVENTORY_RETENTION_DAYS` | `30` | An asset not seen for this many days is dropped from [Infrastructure](/docs/how-to/infrastructure/). Terminated pods and containers go after 24 hours, and deleted workloads after 7 days |
 | `INVENTORY_MAX_ASSETS_PER_PROJECT` | `50000` | Past this many assets in a project, the least recently seen are dropped, with a warning in the worker log |
 

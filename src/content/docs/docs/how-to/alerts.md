@@ -268,6 +268,14 @@ as alerts. They carry the labels `alertname=Incident`, `obzly_kind=incident` and
 silence matching `alertname=Incident` mutes them. Silences on other labels, such as one service's
 alerts, don't, because an incident spans services.
 
+## Grouped messages
+
+From v1.3.1, alerts of one rule that fire together arrive as **one message** by email, Slack and
+webhooks whose template uses `.Alerts` or `.AlertCount`. PagerDuty, webhooks without a custom body
+and other custom templates get one message per alert; add `{{range .Alerts}}` to a custom template to
+group it. To turn grouping off for a rule, clear **Send alerts that fire together as one message** in
+its editor.
+
 ## 4. Silence alerts
 
 On the **Silences** tab, mute notifications for alerts whose labels match every matcher in a
