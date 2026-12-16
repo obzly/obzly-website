@@ -31,6 +31,24 @@ Warnings don't block an upgrade:
 - broker replicas behind (roll brokers one at a time);
 - a failed integrity audit (run `reconcile`; see [Backup & restore](/docs/operations/backup-restore/)).
 
+## Upgrading to v1.3.3
+
+v1.3.3 makes dashboards faster, sends fewer alerts about Obzly's own health and stops queriers and
+API pods running out of disk. Upgrade the Sites, then the control plane, then the probes. Sites and
+the control plane run a migration; nothing has to be configured. **Coming from v1.3.1, upgrade to
+v1.3.2 first** (see [Upgrading to v1.3.2](#upgrading-to-v132)): releases roll forward one version
+at a time.
+
+| Change | Who is affected | What to do |
+| --- | --- | --- |
+| **The health alert skips problems that went away by themselves**, such as a lost Spot instance or a short blip. A real outage alerts about 2 minutes later than before | Anyone who gets health alerts | Nothing. **Settings → Health** still shows them as *Not alerting* |
+| **Channels have a Send Obzly health alerts checkbox**, on for every channel | Channels that shouldn't get them | Clear it on the control plane once the Sites run v1.3.3 |
+| **API replicas share a spill budget** (`SPILL_DISK_BUDGET`, 12 GB) | `api` scratch volumes | Keep the volume above the budget plus `COLD_CACHE_MAX_SIZE_MB` |
+| **The query cache takes at most 70% of its volume**, whatever `COLD_CACHE_MAX_SIZE_MB` says | Queriers on small volumes | Nothing |
+| **AWS WAF dashboards created before v1.3.3** have no SQL filter | Those dashboards | Create the preset again, or add `service_name = aws-waf` to each SQL panel's filter |
+| **The AWS WAF collector copies six more fields** for the dashboard preset | v1.3.2 WAF collectors | Regenerate the config to fill the fingerprint and request-size charts |
+| **Log groups encrypted with your own KMS key** need `kms:Decrypt` | A v1.3.2 collector logging `AccessDenied` | Regenerate and attach the IAM policy |
+
 ## Upgrading to v1.3.2
 
 v1.3.2 adds seven AWS data sources, stops a false Compaction health alarm on JetStream Sites and no
@@ -271,6 +289,8 @@ None of these is needed, and each is safe to do later on its own:
 
 ## Releases that need action
 
+- **v1.3.3** (faster dashboards, quieter health alerts, bounded disk use): see
+  [Upgrading to v1.3.3](#upgrading-to-v133). One migration.
 - **v1.3.2** (AWS data sources, fixes): see [Upgrading to v1.3.2](#upgrading-to-v132). No migrations.
 - **v1.3.1** (health checks that alert by default, grouped alerts, browser monitors, query fix): see
   [Upgrading to v1.3.1](#upgrading-to-v131). New migrations.

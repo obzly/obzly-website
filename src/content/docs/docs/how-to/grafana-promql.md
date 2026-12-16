@@ -169,9 +169,10 @@ background. Admins can follow progress at `GET /api/v1/system/data-migration`.
 ## Import Grafana and OpenObserve dashboards
 
 On the **Dashboards** page, the **Import** button accepts Grafana dashboard JSON (a UI "Export as
-JSON" or the API/provisioning format) and OpenObserve dashboard JSON.
+JSON" or the API/provisioning format) and OpenObserve dashboard JSON. Dashboards exported from Obzly (v1.3.3) also import, with their
+queries.
 
-:::note[Layout only]
+:::note[Layout only for Grafana and OpenObserve]
 Import brings over the dashboard title, panel titles, chart types and grid layout. Queries are
 not translated, so each panel's query starts empty. Edit each panel and add a query, for metrics
 panels a PromQL expression. Row panels are skipped.

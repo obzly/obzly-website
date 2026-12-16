@@ -64,7 +64,7 @@ the last 30 seconds come from its memory, and workers keep the shards they hold.
 | Variable | Default | Description |
 | --- | --- | --- |
 | `OBJECT_STORAGE_URL` | empty (local disk only) | `s3://bucket?region=...`, `gs://bucket` or `azblob://container`. For MinIO: `s3://bucket?endpoint=http://minio:9000&region=us-east-1&use_path_style=true&disable_https=true&hostname_immutable=true`. **Required for the HA shape**, because replicas read segments other replicas wrote. Credentials come from the cloud SDK chain (IRSA, workload identity, `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`) |
-| `COLD_CACHE_MAX_SIZE_MB` | `20000` | Local cache of segments downloaded back from object storage. Least recently used segments are evicted first |
+| `COLD_CACHE_MAX_SIZE_MB` | `20000` | Local cache of segments downloaded back from object storage. Least recently used segments are evicted first. From v1.3.3 it takes at most 70% of its volume, and a download that would leave less than 10% free evicts older files first |
 
 ## Ingest buffer (JetStream) and brokers
 
@@ -112,9 +112,10 @@ the last 30 seconds come from its memory, and workers keep the shards they hold.
 | `QUERIER_ADVERTISE_ADDR` | hostname + port | How `api` replicas reach the executor (the pod IP on Kubernetes) |
 | `QUERIER_CONCURRENCY` | CPU count | Query fragments an executor runs at once |
 | `QUERIER_SPILL_MAX_SIZE` | `8GB` | The most disk an executor's spill files may use. They share the querier volume with the segment cache, so a search that needs more fails instead of filling the disk. Leftover spill files are removed at start |
+| `SPILL_DISK_BUDGET` | `12GB` | The most disk one replica's SQL-mode queries, SQL panels and MCP query results spill together; each still stops at `QUERIER_SPILL_MAX_SIZE`, and one opened with the budget used up gets 256 MB. Keep the `api` scratch volume above this plus `COLD_CACHE_MAX_SIZE_MB` |
 | `QUERIER_WARM_HOURS` | `24` | On start, an executor downloads its share of this many hours of segments into its cache (up to half of `COLD_CACHE_MAX_SIZE_MB`), and from then on each segment it owns as it is uploaded. `0` turns both off |
 | `QUERIER_WARM_WAIT_SECONDS` | `300` | An executor that starts while others are running (a rolling update) warms its share before it takes queries, for at most this long, so the rollout waits for it while the others serve. `0` joins at once |
-| `QUERY_CACHE_TTL_HOURS` | `24` | Histograms and dashboard series keep each finished hour's counts in Valkey this long, so repeating a query only scans what changed. `0` turns it off |
+| `QUERY_CACHE_TTL_HOURS` | `24` | Histograms and dashboard logs panels (series, stats and top N) keep each finished hour in Valkey this long, so repeating a query only scans what changed. Dashboards marked **Keep fast** have their finished hours computed every 10 minutes. `0` turns both off |
 | `METRICS_PARTIALS_1M_DAYS` | `7` | Days of 1-minute metric partials workers build and keep. They answer PromQL at a 1-minute step without reading samples and take about 75% of the samples' size. Older hours keep 5-minute partials. `0` builds none and drops existing ones. Set it on `worker` and `api` replicas alike |
 | `LOG_CONTEXT_DEFAULT_FIELDS` | empty | Comma-separated fields added to the default scope of "Show logs around" (the log's cluster, namespace, deployment/statefulset/daemonset/job, container and service), for example `team` |
 | `QUERY_PARTIAL_DOWNLOADS` | `true` | Read only the columns a query needs from a large cold segment (ranged reads into a sparse cache file) instead of downloading the whole segment |

@@ -71,6 +71,8 @@ Attribute names are normalized on arrival (`k8s.pod.name` is stored as `k8s_pod_
 
 From v1.3.2, each of these gives you the collector config, a Compose file and an IAM policy with only
 the access it needs. S3 sources read new files through an SQS queue the bucket notifies.
+From v1.3.3, for CloudWatch log groups encrypted with your own KMS key, the CloudWatch, CloudTrail
+and WAF sources take the key's ARN and add `kms:Decrypt` for it to the policy.
 
 | Source | What it collects |
 | --- | --- |
