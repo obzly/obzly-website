@@ -61,6 +61,20 @@ Select **Save to dashboard**, give the panel a title, and pick a dashboard or **
 The panel keeps the search, split and measure, and follows the dashboard's time range. Time series,
 Top values, Table and Donut can be saved; heatmaps and comparisons can't.
 
+### Dashboard presets, speed and sharing
+
+- **AWS WAF preset** (**Dashboards → Dashboard Presets → AWS WAF**, v1.3.3): requests, blocks,
+  rules, client IPs, countries, URIs, fingerprints, labels and count-mode matches from the
+  [AWS WAF data source](/docs/reference/data-sources/#cloud). Its **Rule details** tab reads the
+  full record with SQL, so keep it to short ranges.
+- **Keep fast** (v1.3.3): the Site computes the dashboard's logs panels for each hour as it ends,
+  so the last day opens from the cache. It costs a little background work every 10 minutes and some
+  Valkey memory per panel. The AWS WAF preset turns it on.
+- **Read only logs matching** (v1.3.3): a filter on a SQL panel, so its SQL loads only those logs
+  instead of the whole project.
+- **Export and import** (v1.3.3): **Export** downloads a dashboard as JSON with its queries. To
+  bring it into any project, choose **Import** with the source **Obzly dashboard JSON**.
+
 ### Create an alert
 
 **Create alert** opens **Alerts › New rule** with the search filled in, grouped by the split field,

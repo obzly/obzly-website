@@ -100,6 +100,12 @@ every Site. The checks are:
 is notified. Choose other channels, or none, on the same page. A Site that is completely down can't
 report itself, so keep an outside check on it too.
 
+From v1.3.3, problems that went away by themselves don't alert, such as a lost Spot instance, a
+single restart or a short blip. The page still shows them, marked *Not alerting*. Valkey, failed
+queries, refused ingest and object storage errors alert only when they happen in at least 3 of the
+last 10 minutes. A channel with **Send Obzly health alerts** cleared gets none; see
+[notification channels](/docs/how-to/alerts/#2-add-a-notification-channel).
+
 ## Upgrade status
 
 **Obzly settings → Updates** lists each deployment (on a control plane, the control plane and

@@ -59,6 +59,11 @@ channel** and pick a kind:
 Then choose where it is **Available to**: every project, or some projects. On a control plane the
 choices are every project on every Site, every project on some Sites, or some projects.
 
+From v1.3.3, **Send Obzly health alerts** controls whether the channel hears about Obzly's own
+[health checks](/docs/operations/monitoring/#health-checks). It is on for every channel; clear it
+and no Site sends its health alert there. Only channels open to all projects get these alerts. On a
+control plane the change reaches the Sites within 10 minutes.
+
 Channel settings (URLs, headers, keys, recipients) are stored encrypted and never shown in full
 again. The list shows only a non-secret target, such as the URL's host or the last characters of
 a routing key, and where each channel is available. **Send test** sends a test notification and
