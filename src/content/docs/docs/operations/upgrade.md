@@ -31,6 +31,22 @@ Warnings don't block an upgrade:
 - broker replicas behind (roll brokers one at a time);
 - a failed integrity audit (run `reconcile`; see [Backup & restore](/docs/operations/backup-restore/)).
 
+## Upgrading to v1.3.4
+
+v1.3.4 adds to AI Observability, accepts `WITH` queries in SQL and fixes Web analytics for very busy
+projects. **Upgrade the Sites first**, then the control plane, then the probes: the new AI views
+call routes an older Site doesn't have. One migration runs on start; nothing has to be configured.
+**Coming from v1.3.2, upgrade to v1.3.3 first** (see [Upgrading to v1.3.3](#upgrading-to-v133)):
+releases roll forward one version at a time.
+
+| Change | Who is affected | What to do |
+| --- | --- | --- |
+| **Prompts and responses are removed at ingest** from GenAI spans, and from Codex CLI and Gemini CLI events. Spans stored before keep them until retention | Projects that relied on reading them in traces or logs | To keep them, turn on **AI Observability → Settings → Keep prompts and responses**. See [AI Observability](/docs/how-to/ai-observability/#prompts-and-responses) |
+| **LLM apps counts model calls only.** Agent and tool spans moved to the new **Agents** view | Agent apps show fewer calls and tokens than before (agent spans repeated their children's) | Nothing. The first budget check after the upgrade reads each budget's whole period once |
+| **Codex CLI and Gemini CLI events** go to the AI stream, with the event name as their message | Searches that match the old message | Search the `body` field |
+| **OTLP log events without a body are stored** instead of refused | Projects that send OpenTelemetry events | Nothing |
+| **SQL mode, panels, alert rules and the MCP SQL tools accept `WITH` queries** | Everyone | Nothing |
+
 ## Upgrading to v1.3.3
 
 v1.3.3 makes dashboards faster, sends fewer alerts about Obzly's own health and stops queriers and
@@ -289,6 +305,8 @@ None of these is needed, and each is safe to do later on its own:
 
 ## Releases that need action
 
+- **v1.3.4** (AI Observability, `WITH` queries, fixes): see
+  [Upgrading to v1.3.4](#upgrading-to-v134). One migration. Upgrade Sites first.
 - **v1.3.3** (faster dashboards, quieter health alerts, bounded disk use): see
   [Upgrading to v1.3.3](#upgrading-to-v133). One migration.
 - **v1.3.2** (AWS data sources, fixes): see [Upgrading to v1.3.2](#upgrading-to-v132). No migrations.

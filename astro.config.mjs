@@ -55,6 +55,7 @@ export default defineConfig({
 						'docs/how-to/cloud-cost-posture',
 						'docs/how-to/grafana-promql',
 						'docs/how-to/mcp',
+						'docs/how-to/ai-observability',
 						'docs/how-to/alerts',
 						'docs/how-to/sso-scim',
 						'docs/how-to/promoted-fields',

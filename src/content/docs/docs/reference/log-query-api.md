@@ -57,7 +57,7 @@ Project API keys (`X-API-Key`) are for sending data and for the
 | --- | --- |
 | `POST /logs/query/execute/{projectId}` | Run a structured query and return one page of logs |
 | `POST /logs/query/stream/{projectId}` | The same query, streamed as NDJSON window by window |
-| `POST /logs/query/execute-sql/{projectId}` | Run one SQL `SELECT` over the project's logs |
+| `POST /logs/query/execute-sql/{projectId}` | Run one SQL `SELECT` or `WITH` query over the project's logs |
 | `GET /logs/query/fields/{projectId}?query=...` | List queryable fields, optionally filtered by name |
 | `POST /logs/query/patterns/{projectId}` | The most frequent message patterns among matching logs |
 | `POST /logs/query/field-values/{projectId}` | A field's most frequent values among matching logs |
@@ -379,7 +379,7 @@ table's columns are `timestamp`, `level`, `message`, `client_ip`, `trace_id`, `s
 }
 ```
 
-Only a single `SELECT` is accepted, and statements that could reach outside the `logs` table
+Only a single `SELECT` is accepted (from v1.3.4 also one that starts with `WITH`), and statements that could reach outside the `logs` table
 are refused. Results are capped at 10,000 rows and 16 MB (`truncated` is then `true`), values over 1 MB are
 cut, and each statement may run 60 seconds (15 seconds in dashboard SQL panels and SQL alert rules).
 A whole request ends by 170 seconds with a `408`. DECIMAL values come back as numbers and UUID
