@@ -298,8 +298,9 @@ import Marketing from '../layouts/Marketing.astro';
 					<li><b>Optional write tools</b>: create or expire a silence, create a dashboard or add a panel. They are off until the server sets <code>MCP_WRITE_ENABLED=true</code>, then need the <code>mcp:write</code> scope, an MFA session and confirmation, and every call is audit-logged.</li>
 					<li><b>Browser sign-in</b> for claude.ai and Claude Desktop, with connected apps listed and revocable in your profile.</li>
 					<li><b>Multi-site aware</b>: one endpoint covers every Site you can access.</li>
-					<li><b>Claude Code usage</b> per project: cost, tokens, cache use and sessions.</li>
-					<li><b>LLM apps</b> instrumented with OpenTelemetry's <code>gen_ai</code> conventions: calls, tokens, errors, latency and estimated cost, linked to traces. <b>Budgets</b> alert per project, user or model.</li>
+					<li><b>Claude Code, Codex and Gemini CLI usage</b> per project: cost, tokens, cache use and sessions.</li>
+					<li><b>LLM apps</b> instrumented with OpenTelemetry's <code>gen_ai</code> conventions: calls, tokens, errors, latency, time to first token and estimated cost, linked to traces. <b>Budgets</b> alert per project, user or model, on a forecast or on an unusual day.</li>
+					<li><b>Agents</b>: runs, failures, tool errors, loops and cost per run, with evaluation scores. Prompts and responses are removed unless a project keeps them.</li>
 					<li><b>Private Sites</b>: Claude Code and LLM apps on the internet can send through the control plane to a Site that isn't public.</li>
 				</ul>
 			</div>

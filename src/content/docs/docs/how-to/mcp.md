@@ -197,7 +197,7 @@ Every tool below is read-only. On a [multi-site](#multi-site) control plane each
 
 | Tool | What it does |
 | --- | --- |
-| `ai_usage_overview` | Claude Code cost, tokens, sessions, users, models, tools and API errors against the window before, or your apps' `gen_ai` calls. Never message content |
+| `ai_usage_overview` | Claude Code cost, tokens, sessions, users, models, tools and API errors against the window before, your apps' `gen_ai` calls, or from v1.3.4 Codex and Gemini CLI, agent runs and evaluation scores. Never message content |
 | `ai_budget_status` | A project's AI spending budgets with this period's spend, percent used, forecast and top users or models |
 
 ### Cloud cost and posture

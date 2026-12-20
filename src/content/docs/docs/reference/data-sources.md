@@ -84,6 +84,20 @@ and WAF sources take the key's ARN and add `kms:Decrypt` for it to the policy.
 | AWS S3 files | Logs that any app or AWS service writes to a bucket, as text or JSON |
 | Amazon Data Firehose | AWS pushes to your collector, which needs a public HTTPS address on port 443; the Compose file can include Caddy with a Let's Encrypt certificate |
 
+### AI
+
+| Source | What it collects |
+| --- | --- |
+| Claude Code | Its OpenTelemetry events and metrics: cost, tokens, tools and errors |
+| Codex CLI | Codex's OpenTelemetry events (v1.3.4) |
+| Gemini CLI | Gemini CLI's OpenTelemetry events and metrics (v1.3.4) |
+| LLM app (OpenTelemetry) | `gen_ai` spans and metrics from your own applications |
+| LiteLLM proxy | Calls, tokens and spend of a LiteLLM gateway (v1.3.4) |
+| Amazon Bedrock | CloudWatch `AWS/Bedrock` metrics and model invocation logs without request or response bodies (v1.3.4) |
+| Azure OpenAI | Azure Monitor metrics, read with a service principal or managed identity (v1.3.4) |
+
+See [AI Observability](/docs/how-to/ai-observability/).
+
 ### Web servers
 
 | Source | What it collects |
