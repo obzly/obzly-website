@@ -128,6 +128,18 @@ have MFA set up.
 - **Sensitive actions ask again.** Deleting API keys and creating MCP tokens ask for a current
   code.
 
+### Sessions and confirmations
+
+From v1.3.5 a browser keeps a 15-minute access token in memory and renews it with an HttpOnly
+cookie. **Profile → Sign out everywhere** ends every session, and changing your email or password
+signs out your other sessions.
+
+Obzly asks for your authenticator code again before creating or changing an API key, changing a
+user's role, resetting MFA, setting a password, saving an SSO connector or approving an AI app.
+
+Ten failed sign-ins from one address lock that email for that address. Repeated wrong MFA codes
+lock for longer each time, up to 24 hours. **Users → Clear lockouts** ends a lockout.
+
 ### SSO and MFA
 
 Each connector's **Trust the provider's MFA** setting decides whether a sign-in through it also

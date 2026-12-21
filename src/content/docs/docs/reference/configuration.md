@@ -110,7 +110,16 @@ the last 30 seconds come from its memory, and workers keep the shards they hold.
 | `QUERIER_TOKEN` | empty | Shared by `api` and `querier` replicas: signs query fragments and authenticates the executors' result listener. Executors prove they hold it before they get work, so querier replicas older than v1.2.5 aren't used until upgraded (their share runs in the api process) |
 | `QUERIER_GRPC_ADDR` | `:4319` | An executor's result listener. Internal only |
 | `QUERIER_ADVERTISE_ADDR` | hostname + port | How `api` replicas reach the executor (the pod IP on Kubernetes) |
-| `QUERIER_CONCURRENCY` | CPU count | Query fragments an executor runs at once |
+| `QUERIER_CONCURRENCY` | the container's CPU limit | Query fragments an executor runs at once |
+| `QUERY_SQL_STREAMING` | `true` | SQL mode, SQL panels and SQL alert rules stream the window's files instead of copying them into memory first (v1.3.5) |
+| `QUERY_SQL_DISTRIBUTED` | `true` | With queriers, aggregate SQL runs on them in pieces (v1.3.5) |
+| `QUERY_FRAGMENT_MAX_MB` | `512` | Most stored data (MiB) one query piece reads (v1.3.5) |
+| `QUERY_RESULT_CACHE` | `true` | SQL, span and metric panels, Prometheus range queries and Synthetics uptime are shared across viewers for one step of their window, so a panel can be up to 5 minutes behind (v1.3.5) |
+| `QUERY_PROJECT_CONCURRENCY` | `24` | Log searches, histograms and insights one project runs at once; more get `429` (v1.3.5) |
+| `QUERY_SQL_PROJECT_CONCURRENCY` | `8` | SQL queries and panels one project runs at once; more wait, then get `429` (v1.3.5) |
+| `PROMETHEUS_API_TIMEOUT_SECONDS` | `30` | How long one call to the Prometheus-compatible API may run (v1.3.5) |
+| `PROMETHEUS_API_CONCURRENCY` | `6` | Prometheus API calls one reader runs at once; `PROMETHEUS_API_REPLICA_CONCURRENCY` (`16`) caps them per api replica (v1.3.5) |
+| `AI_USAGE_ROLLUPS` | `true` | AI Observability overviews read closed hours from hourly rollups (v1.3.5) |
 | `QUERIER_SPILL_MAX_SIZE` | `8GB` | The most disk an executor's spill files may use. They share the querier volume with the segment cache, so a search that needs more fails instead of filling the disk. Leftover spill files are removed at start |
 | `SPILL_DISK_BUDGET` | `12GB` | The most disk one replica's SQL-mode queries, SQL panels and MCP query results spill together; each still stops at `QUERIER_SPILL_MAX_SIZE`, and one opened with the budget used up gets 256 MB. Keep the `api` scratch volume above this plus `COLD_CACHE_MAX_SIZE_MB` |
 | `QUERIER_WARM_HOURS` | `24` | On start, an executor downloads its share of this many hours of segments into its cache (up to half of `COLD_CACHE_MAX_SIZE_MB`), and from then on each segment it owns as it is uploaded. `0` turns both off |
@@ -123,6 +132,18 @@ the last 30 seconds come from its memory, and workers keep the shards they hold.
 | `QUERY_RESULTS_TLS_CERT_FILE`, `QUERY_RESULTS_TLS_KEY_FILE` | empty (plaintext) | On `querier` replicas: PEM certificate and key the result listener serves TLS 1.2+ with; set both or neither. Re-read when the files change |
 | `QUERY_RESULTS_TLS_CA_FILE` | empty (system roots) | On `api` replicas: the CA that signed the executors' certificate. Setting it, `QUERY_RESULTS_TLS_SERVER_NAME` or the certificate and key turns TLS on for fetching results. An `api` replica with TLS on can't fetch from a plaintext executor (it runs the query itself instead), so switch both tiers together |
 | `QUERY_RESULTS_TLS_SERVER_NAME` | the dialled host | On `api` replicas: the name the executors' certificate is checked against. Executors advertise their pod IP on Kubernetes, so set this to a DNS name the certificate covers, for example `obzly-querier.<namespace>.svc` |
+
+## Storage upkeep
+
+From v1.3.5.
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `INGEST_BUFFER_MAX_BYTES` | an eighth of the worker's memory limit | Most rows one worker holds unwritten |
+| `INGEST_COMPACT_JSON_MESSAGES` | `true` | Store JSON log messages as sent; the log detail view shows them indented |
+| `COMPACTION_THREADS` | CPU limit, at most 4 | Threads of a sorting compaction merge |
+| `DATABASE_STATEMENT_TIMEOUT_SECONDS` | `300` | Postgres cancels longer statements (migrations are exempt); `0` turns it off |
+| `AUDIT_LOG_RETENTION_DAYS` | `365` | Audit entries other than MCP activity older than this are deleted daily; `0` keeps them forever |
 
 ## Alerting
 
@@ -189,6 +210,7 @@ not with environment variables. These variables enable the built-in GitHub and G
 | --- | --- | --- |
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | empty | GitHub sign-in |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | empty | Google sign-in |
+| `TRUSTED_PROXIES` | none | CIDRs of load balancers whose `X-Forwarded-For` is trusted. Set it behind any proxy, or every client shares the proxy's IP for sign-in limits and IP allow-lists |
 | `SSO_TOKEN_SIGN_IN_MAX_AGE_DAYS` | `30` | Personal access tokens and MCP app connections of an account that can sign in only through SSO stop working once its last SSO sign-in is older than this, so removing someone at the identity provider ends them. Signing in through SSO again brings personal tokens back. `0` turns it off |
 
 ## Master key

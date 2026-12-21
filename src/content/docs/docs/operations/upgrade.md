@@ -31,6 +31,31 @@ Warnings don't block an upgrade:
 - broker replicas behind (roll brokers one at a time);
 - a failed integrity audit (run `reconcile`; see [Backup & restore](/docs/operations/backup-restore/)).
 
+## Upgrading to v1.3.5
+
+v1.3.5 is a security and performance release: short-lived browser sessions, a code before sensitive
+actions, hardened images, and faster SQL, dashboards, traces and AI usage pages on large projects.
+**Upgrade the Sites first**, then the control plane, then the probes, and upgrade the Helm chart
+together with the image. Nine migrations run on start; on a large catalog, ingest uploads pause
+while indexes build (seconds to a few minutes). **Coming from v1.3.3, upgrade to v1.3.4 first**
+(see [Upgrading to v1.3.4](#upgrading-to-v134)): releases roll forward one version at a time.
+
+| Change | Who is affected | What to do |
+| --- | --- | --- |
+| **Retention now runs daily.** Audit entries are deleted after 365 days (MCP activity keeps its own setting); old incident sessions, cost anomalies and resolved posture findings after 90 | Anyone who must keep every audit entry | Set `AUDIT_LOG_RETENTION_DAYS=0` **before** upgrading |
+| **Pods run as a non-root user** with a read-only root filesystem | Helm installs, and files copied into a volume by hand as root | Upgrade the chart and image together; `chown 1000:1000` such files |
+| **Your authenticator code is asked for** before changing API keys, roles, MFA, passwords, SSO connectors or approving an AI app | Admins and project owners | Nothing. SSO users without Obzly MFA sign in again first |
+| **Sign-in lockouts count per email and client IP** | Installs behind a load balancer | Set `TRUSTED_PROXIES` to its CIDRs. Site health warns ("Client IPs") otherwise |
+| **Root admin only:** removing or re-registering a Site, switching the control-plane relay, adding members to a team with Site-wide Admin | Other admins | Ask the root admin |
+| **Shared saved views belong to one organization**; users who aren't admins see only the monitors and cloud connections of projects they can read | Multi-organization installs | Nothing |
+| **JSON log messages are stored compact** | `message contains` filters written with indented spacing (`"status": 500`) | Rewrite them as `"status":500`, or set `INGEST_COMPACT_JSON_MESSAGES=false` |
+| **Queriers size themselves from the pod's CPU limit** | Queriers with a CPU limit run fewer fragments at once | Set `querier.concurrency` and `querier.threads` to keep the old numbers |
+| **The bundled Valkey is capped at 384 MB** (512Mi limit, no snapshots) | Helm installs with the bundled Valkey | Nothing |
+| **A new Docker Compose install needs its passwords in `.env`** | New installs | Set them before starting |
+
+The full list, including new query limits, is in the
+[upgrade runbook](https://github.com/obzly/obzly/blob/main/docs/runbooks/upgrade.md#releases-that-need-action).
+
 ## Upgrading to v1.3.4
 
 v1.3.4 adds to AI Observability, accepts `WITH` queries in SQL and fixes Web analytics for very busy
@@ -305,6 +330,8 @@ None of these is needed, and each is safe to do later on its own:
 
 ## Releases that need action
 
+- **v1.3.5** (security and performance): see [Upgrading to v1.3.5](#upgrading-to-v135). Nine
+  migrations. Check audit retention first; upgrade the Helm chart with the image.
 - **v1.3.4** (AI Observability, `WITH` queries, fixes): see
   [Upgrading to v1.3.4](#upgrading-to-v134). One migration. Upgrade Sites first.
 - **v1.3.3** (faster dashboards, quieter health alerts, bounded disk use): see
