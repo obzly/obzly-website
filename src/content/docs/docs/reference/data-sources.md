@@ -58,7 +58,7 @@ Attribute names are normalized on arrival (`k8s.pod.name` is stored as `k8s_pod_
 | Kubernetes | DaemonSet collector plus a read-only cluster agent (on by default): container logs, node and pod metrics, cluster state, and OTLP from your apps. See [Kubernetes logs & metrics](/docs/how-to/kubernetes-otel-collector/) |
 | eBPF Network Map (OBI) | OpenTelemetry eBPF agent: service-to-service network edges for the Service Map, and optional zero-code traces |
 | Docker / Docker Compose | Container logs from the Docker daemon's own JSON log files, via a sidecar collector |
-| Linux Server | systemd journal logs, host metrics (CPU, memory, disk) and OTLP, as a systemd service |
+| Linux Server | systemd journal logs, host metrics (CPU, memory, disk) and OTLP, as a systemd service. See [Linux servers and Docker hosts](/docs/how-to/linux-and-docker-hosts/) |
 | Windows Server | Windows Event Log (Application, System, Security) plus host metrics |
 | Syslog | RFC3164/RFC5424 syslog over UDP or TCP, for firewalls, network gear and appliances |
 | SNMP (network devices) | Interface and system metrics from routers, switches and other SNMP-capable devices |
@@ -73,6 +73,7 @@ From v1.3.2, each of these gives you the collector config, a Compose file and an
 the access it needs. S3 sources read new files through an SQS queue the bucket notifies.
 From v1.3.3, for CloudWatch log groups encrypted with your own KMS key, the CloudWatch, CloudTrail
 and WAF sources take the key's ARN and add `kms:Decrypt` for it to the policy.
+[Collect AWS logs and metrics](/docs/how-to/aws-sources/) has the steps for each.
 
 | Source | What it collects |
 | --- | --- |
@@ -208,4 +209,4 @@ For a quick one-off without OTLP, Obzly also has a plain JSON endpoint. See
 [Send your first logs](/docs/getting-started/send-first-logs/).
 
 Prometheus servers and agents can also push with `remote_write`. See
-[Grafana via the PromQL API](/docs/how-to/grafana-promql/#ingest-with-prometheus-remote-write).
+[Send Prometheus metrics with remote write](/docs/how-to/prometheus-remote-write/).

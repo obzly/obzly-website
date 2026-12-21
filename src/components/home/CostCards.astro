@@ -1,0 +1,30 @@
+---
+// Monthly list-price estimates per cloud, from the same data as the cost guides (src/data/cost.ts).
+import { HEADLINE } from '../../data/cost';
+
+const usd = (n: number) => `$${n.toLocaleString('en-US')}`;
+const clouds = [
+	{ key: 'aws', name: 'AWS', stack: 'EKS · RDS · S3', href: '/docs/cost/aws/' },
+	{ key: 'azure', name: 'Azure', stack: 'AKS · PostgreSQL · S3-compatible store', href: '/docs/cost/azure/' },
+	{ key: 'gcp', name: 'Google Cloud', stack: 'GKE · Cloud SQL · S3-compatible store', href: '/docs/cost/google-cloud/' },
+] as const;
+const sizes = [
+	{ key: 'starter', name: 'Starter', note: '5 GB/day' },
+	{ key: 'ha', name: 'HA Site', note: '100 GB/day' },
+	{ key: 'large', name: 'Large Site', note: '1 TB/day' },
+] as const;
+---
+
+<div class="h-clouds">
+	{clouds.map((c) => (
+		<a href={c.href}>
+			<h3>{c.name}</h3>
+			<span class="mono">{c.stack}</span>
+			{sizes.map((s) => (
+				<span class="row"><span>{s.name} <small>{s.note}</small></span><b>{usd(HEADLINE[c.key][s.key])}/mo</b></span>
+			))}
+			<span class="go">{c.name} cost guide</span>
+		</a>
+	))}
+</div>
+<p class="fine">Estimates for infrastructure only, at on-demand list prices with 30 days of retention. On Azure and Google Cloud, HA and Large include an S3-compatible store you run yourself. Each guide shows every line and its assumptions.</p>

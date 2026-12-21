@@ -44,7 +44,7 @@ The default install runs three containers: `obzly`, Postgres 18 and Valkey 9.2.
 All data is stored on the host in the mounted volume (`./obzly-data`, or `/opt/obzly/obzly-data`
 with the quick install). Disk use grows with what you ingest and how long you keep it, and the
 retention settings of each project keep it in check. To keep local disk small, offload older
-segments to S3-compatible object storage (S3, GCS, Azure Blob or MinIO) with `OBJECT_STORAGE_URL`;
+segments to Amazon S3 or an S3-compatible store such as MinIO with `OBJECT_STORAGE_URL`;
 see [Docker](/docs/deploy/docker/).
 
 ### Every role split out
@@ -99,7 +99,7 @@ Optional:
 | Service | `ha` | `single` | `control-plane` | Notes |
 | --- | --- | --- | --- | --- |
 | PostgreSQL | Required | Required | Required | Obzly ships and tests with Postgres 18. Managed Postgres such as Amazon RDS or Aurora works. Set `secrets.databaseDsn` or `secrets.existingSecret`. |
-| Object storage | Required | Optional | Not used | S3, GCS, Azure Blob or MinIO, in `config.objectStorageUrl`. On S3 the role needs `s3:PutObject`, `s3:PutObjectTagging`, `s3:GetObject`, `s3:ListBucket` and `s3:DeleteObject` on the bucket. |
+| Object storage | Required | Optional | Not used | Amazon S3 or an S3-compatible store such as MinIO, in `config.objectStorageUrl`. There is no driver for Azure Blob or Google Cloud Storage. On S3 the role needs `s3:PutObject`, `s3:PutObjectTagging`, `s3:GetObject`, `s3:ListBucket` and `s3:DeleteObject` on the bucket. |
 | Valkey | Bundled | Bundled | Bundled | Runs in the release (Valkey 9.2). Set `valkey.enabled: false` and `valkey.external.host` to use your own, such as ElastiCache. It holds caches and leases, not durable data. |
 
 ### `ha` mode
@@ -110,10 +110,10 @@ The default. Each tier is its own Deployment or StatefulSet; these are the chart
 | --- | --- | --- | --- | --- |
 | `broker` | 3 | 1 / none | 512 MiB / 4 GiB | 50 GiB volume |
 | `api` | 2 | 500m / 2 | 512 MiB / 2 GiB | Up to 20 GiB `emptyDir` |
-| `worker` | 1 | 100m / 1 | 1 GiB / 3 GiB | Up to 10 GiB `emptyDir` |
+| `worker` | 1 | 100m / 1 | 3 GiB / 3 GiB | Up to 10 GiB `emptyDir` |
 | `querier` | 2 | 500m / 2 | 1 GiB / 2 GiB | Up to 20 GiB `emptyDir`, or a 40 GiB volume with `querier.persistence` |
-| `valkey` | 1 | 50m / 250m | 64 MiB / 256 MiB | None |
-| **Total** | 9 pods | **5.2 vCPU** requested | **5.6 GiB** requested, 23.3 GiB at the limits | **150 GiB** of volumes, up to 90 GiB of node disk |
+| `valkey` | 1 | 50m / 250m | 128 MiB / 512 MiB | None |
+| **Total** | 9 pods | **5.2 vCPU** requested | **7.6 GiB** requested, 23.5 GiB at the limits | **150 GiB** of volumes, up to 90 GiB of node disk |
 
 Three nodes of **4 vCPU and 8 GiB** each fit these defaults with room for system pods. Brokers
 request a full CPU each, because a starved broker misses heartbeats and stalls ingest, and they
@@ -132,14 +132,14 @@ One pod runs every role on a PersistentVolumeClaim:
 | Pod | CPU request / limit | Memory request / limit | Disk |
 | --- | --- | --- | --- |
 | Obzly (`SERVICE_MODE=all`) | 250m / 2 | 512 MiB / 2 GiB | 20 GiB volume |
-| Valkey | 50m / 250m | 64 MiB / 256 MiB | None |
+| Valkey | 50m / 250m | 128 MiB / 512 MiB | None |
 
 ### `control-plane` mode
 
 | Pod | Replicas | CPU request / limit | Memory request / limit |
 | --- | --- | --- | --- |
 | Control plane | 2 | 250m / 1 | 256 MiB / 1 GiB |
-| Valkey | 1 | 50m / 250m | 64 MiB / 256 MiB |
+| Valkey | 1 | 50m / 250m | 128 MiB / 512 MiB |
 
 Set `config.publicUrl` to the address users reach it at; the control plane requires it.
 
@@ -206,8 +206,10 @@ starts.
 
 The bundled Valkey pod is enough up to about 100 GB/day. Above that, give Valkey its own node or
 a managed service with 2 vCPU and about 6 GiB at 1 TB/day, and 4 vCPU and about 13 GiB at
-5 TB/day. Below about 100 GB/day, Postgres and Valkey are most of the bill; at the TB tiers,
-storage is.
+5 TB/day.
+
+For what these sizes cost a month on AWS, Azure and Google Cloud, line by line, see
+[Cost to run](/docs/cost/).
 
 ## Spot and on-demand nodes
 

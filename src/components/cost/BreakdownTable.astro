@@ -1,0 +1,58 @@
+---
+// Where the money goes: groups of lines as a share of each bill. From src/data/cost.ts.
+import { CLOUDS, CLOUD_IDS, GROUPS, SIZES, part, percent, total, usd, type SizeId } from '../../data/cost';
+
+const sizes: SizeId[] = ['ha', 'large'];
+for (const c of CLOUD_IDS)
+	for (const s of sizes) {
+		const sum = GROUPS.reduce((n, g) => n + part(c, s, g.prefixes), 0);
+		if (Math.abs(sum - total(c, s)) > 0.005) throw new Error(`Cost groups do not add up for ${c} ${s}`);
+	}
+---
+
+<table class="cost-table">
+	<thead>
+		<tr>
+			<th scope="col">Per month</th>
+			{sizes.flatMap((s) => CLOUD_IDS.map((c) => (
+				<th scope="col" class="num">
+					{SIZES[s].name}
+					<br />
+					<small>{CLOUDS[c].name}</small>
+				</th>
+			)))}
+		</tr>
+	</thead>
+	<tbody>
+		{
+			GROUPS.map((g) => (
+				<tr>
+					<td>{g.name}</td>
+					{sizes.flatMap((s) =>
+						CLOUD_IDS.map((c) => {
+							const v = part(c, s, g.prefixes);
+							return (
+								<td class="num">
+									{usd(v)}
+									<br />
+									<small>{percent(v, total(c, s))}</small>
+								</td>
+							);
+						}),
+					)}
+				</tr>
+			))
+		}
+	</tbody>
+</table>
+
+<style>
+	.num {
+		text-align: end;
+		font-variant-numeric: tabular-nums;
+	}
+	small {
+		color: var(--sl-color-gray-3);
+		font-weight: 400;
+	}
+</style>

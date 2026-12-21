@@ -1,0 +1,240 @@
+---
+title: What it costs to run Obzly on AWS, Azure and Google Cloud
+description: Monthly cost of self-hosted observability with Obzly at 5 GB, 100 GB and 1 TB a day on AWS, Azure and Google Cloud, with every assumption shown.
+---
+
+{/* Sources: obzly-src/ARCHITECTURE.md (capacity and cost model), getting-started/requirements.md. Prices: src/data/cost.ts */}
+
+import HeadlineTable from '../../../../components/cost/HeadlineTable.astro';
+import BreakdownTable from '../../../../components/cost/BreakdownTable.astro';
+import StorageTable from '../../../../components/cost/StorageTable.astro';
+import {
+	CHECKED,
+	DATADOG,
+	HEADLINE,
+	VERSION_DAYS,
+	ZONE_CROSSINGS,
+	count,
+	crossZoneGb,
+	datadogLogs,
+	HEADLINE_1Y,
+	STORE_CROSSINGS,
+	rawPerMonth,
+	total,
+	usd,
+	usdUnit,
+} from '../../../../data/cost';
+
+export const haBills = Object.values(HEADLINE).map((c) => c.ha);
+
+Obzly is free and Apache 2.0 licensed, so the bill is your cloud provider's. This page prices three
+sizes on three clouds at public list prices, read on {CHECKED}. They are planning estimates, not
+quotes or measurements: check them in your provider's calculator with your own volume.
+
+<HeadlineTable />
+
+US dollars a month, with 30 days' retention and on-demand x86 nodes. The smaller figure is the same
+install keeping 1 year, once a year of data is stored. The page for each cloud lists every line:
+[AWS](/docs/cost/aws/), [Azure](/docs/cost/azure/) and [Google Cloud](/docs/cost/google-cloud/).
+
+:::caution[Object storage on Azure and Google Cloud]
+Obzly v1.3.5 writes to Amazon S3 and S3-compatible stores. It has no driver for Azure Blob or Google
+Cloud Storage. The HA and Large bills for those two clouds therefore include an S3-compatible store
+that you run yourself, on three nodes and six disks. That is why keeping data for 1 year costs so
+much more there.
+:::
+
+## The three sizes
+
+They follow the Recommended table in
+[Sizing for your volume](/docs/getting-started/requirements/#sizing-for-your-volume). Volume is raw
+telemetry a day, before compression: logs, spans and metrics together.
+
+| | Starter | HA Site | Large Site |
+| --- | --- | --- | --- |
+| Volume | 5 GB/day | 100 GB/day | 1 TB/day |
+| Obzly | One container | `api` 2 × 4 vCPU, 16 GiB; `worker` 1 × 2 vCPU, 8 GiB; queries run in `api` | `api` 4 × 4 vCPU, 16 GiB; `worker` 1 × 4 vCPU, 16 GiB; `querier` 2 × 4 vCPU, 16 GiB |
+| Brokers | None | 3 × 1 vCPU, 4 GiB, 50 GiB each | 3 × 2 vCPU, 8 GiB, 50 GiB each |
+| Machines | 1 × 2 vCPU, 8 GiB | 3 × 8 vCPU, 32 GiB, one per zone | 3 × 16 vCPU, 64 GiB, one per zone |
+| Postgres | In a container on the VM | Managed, two zones, 2 vCPU, 8 GiB | Managed, two zones, 4 vCPU, 16 GiB |
+| Valkey | In a container on the VM | Bundled pod | Managed, 2 vCPU, about 6 GiB, with a replica |
+| Data | The VM's disk | Amazon S3; on Azure and Google Cloud, your own S3-compatible store on 3 × 2 vCPU, 8 GiB | The same, with 3 × 4 vCPU, 16 GiB for the store |
+| If a machine fails | Ingest stops until it is back | Ingest continues | Ingest continues |
+
+The machines in the table leave room for system pods. If one of the three is lost, the `api` and `worker` pods of
+an HA Site fit on the other two; on a Large Site, six of the seven `api`, `worker` and `querier` pods
+do. The lost broker waits for a node in its own zone, and the other two carry on.
+
+## Where the money goes
+
+<BreakdownTable />
+
+- **Nodes** are the largest group in most of these bills. See [how to lower it](#how-to-lower-it).
+- **Traffic between zones** is the line people forget. On a Large Site it is the largest
+  group on AWS and about a quarter of the bill on Google Cloud. Azure doesn't charge for it.
+- **Object storage** is small on S3, because data compresses about 8×. A store you run yourself costs
+  far more: nodes, disks, spare space and copies.
+
+Traffic, load balancer and storage lines grow in step with volume. Nodes and Postgres grow in jumps.
+
+### Retention
+
+Storage is raw GB a day × days ÷ 8, so 1 GB a day kept for a year is about 46 GB. The Starter keeps
+its data on the VM's disk, so its line is the whole disk. For HA and Large on Azure and Google Cloud,
+the line is the store's data disks, which also hold parity, old versions and 20% free space.
+
+<StorageTable />
+
+Going from 30 days to 1 year on a Large Site on AWS adds {usd(total('aws', 'large', { retentionDays: 365 }) - total('aws', 'large'))} a
+month to a bill of {usd(HEADLINE.aws.large)}. On Azure it adds {usd(total('azure', 'large', { retentionDays: 365 }) - total('azure', 'large'))}, and on Google Cloud
+{usd(total('gcp', 'large', { retentionDays: 365 }) - total('gcp', 'large'))}.
+
+## Assumptions
+
+- **Prices**: public on-demand list prices in US dollars, read on {CHECKED}. No support plan, tax,
+  credits or negotiated discount.
+- **Regions**: AWS `us-east-1`, Azure East US, Google Cloud `us-central1`. Others often cost more.
+- **Month**: 730 hours, or 30.4 days.
+- **Load**: steady all month, no autoscaling. One [Site](/docs/deploy/multi-site/), no separate
+  control plane.
+- **Senders** are in the same region. What your applications pay to send data out of their own
+  network is not included.
+- **Postgres**: 100 GB of storage (128 GiB on Azure) for the catalog, users and settings.
+- **Object versions**: {VERSION_DAYS} days of replaced objects, as
+  [Backup and restore](/docs/operations/backup-restore/) advises. Each stored byte is written about
+  three times, once at ingest and twice by compaction.
+- **S3-compatible store** (Azure and Google Cloud): three on-demand nodes, one per zone, with two
+  data disks each. Four disks hold data and two hold parity, so the data survives losing a zone. Disks
+  run 80% full. Support or a license for the store is not included.
+- **Storage requests** (AWS): 0.4 million writes and 3 million reads a month on an HA Site, 2.5 and
+  30 million on a Large Site, from Obzly's capacity model. Heavy searching raises the reads.
+- **Load balancer**: one, passing all telemetry uncompressed. Senders that compress pay less.
+- **NAT**: 20 GB a month of image pulls and notifications. Telemetry goes to S3
+  through a private endpoint, not through NAT.
+- **Internet egress**: 10, 50 and 100 GB a month for people using the UI and API.
+
+### Traffic between zones
+
+Brokers copy each batch to three zones, so a raw GB crosses a zone boundary more than once:
+
+| Step | Crossings |
+| --- | --- |
+| `api` to a broker, then on to the broker that leads the stream: each is in another zone 2 times in 3 | 1.33 |
+| The leader to its two replicas | 2 |
+| The leader to the `worker`, by way of the broker it is connected to | 1.33 |
+| **Total** | **{ZONE_CROSSINGS.toFixed(2)}** |
+
+At 100 GB a day that is {count(rawPerMonth('ha'))} GB × 14/3 = {count(crossZoneGb('ha'))} GB a month. AWS
+charges $0.02 for each GB ($0.01 out and $0.01 in), Google Cloud $0.01, Azure nothing. An S3-compatible
+store spread over three zones adds its own: each GB written to it crosses about {STORE_CROSSINGS.toFixed(2)} times.
+
+This is a high estimate. It counts data uncompressed, but brokers compress larger batches when they
+replicate them. It leaves out smaller flows: queries for the newest rows, Postgres and Valkey. Measure
+yours on the provider's bill after the first week.
+
+### Not included
+
+- People's time to install, upgrade and watch it
+- A [control plane](/docs/deploy/multi-site/) for several Sites, and
+  [synthetics probes](/docs/deploy/probe/)
+- Cross-region replication of the bucket, and snapshots of the Starter's disk
+- The provider's own logging and monitoring, DNS and key management
+
+## How to lower it
+
+In rough order of effect on a Site:
+
+1. **Send less.** [Log sampling rules](/docs/how-to/explore-logs/#add-a-pattern-sampling-rule) drop
+   lines before they reach the brokers, so they cut zone traffic, worker load and storage.
+   **Logs › Volume & noise** shows which patterns fill your storage. Trace sampling is different:
+   it applies when a day's spans are merged, so it cuts storage but not ingest.
+2. **Buy nodes for less.** Commit for a year to the nodes that always run. Don't also commit to the
+   ones you move to Spot.
+3. **Use arm64.** Obzly images are published for `amd64` and `arm64`, and one cluster can mix both.
+4. **Use Spot where it is safe.** See the table below.
+5. **Set retention per project and signal**, in **Project settings › Retention & sampling**. Traces
+   can go sooner than logs, and metric rollups can outlive the raw samples, so trends stay after the
+   detail goes.
+6. **On S3, move old data to a colder class.** Use only classes that can be read at once. Obzly doesn't
+   restore archived objects before it queries them.
+7. **Scale with load.** Turn on `api.autoscaling` and `querier.autoscaling` if your nodes scale too.
+
+At 5 GB a day, stay on one VM. A cluster costs about {Math.round(HEADLINE.aws.ha / HEADLINE.aws.starter)} times as much on AWS, and what it buys
+is failover.
+
+### What can run on Spot
+
+| Component | Spot | Why |
+| --- | --- | --- |
+| `querier` | Yes | It is stateless, and an interrupted search is retried on another one |
+| `worker` | Yes | Brokers hand unfinished batches to the next worker |
+| `api` | Yes, with about a third on demand | It drains on shutdown, and collectors retry |
+| `broker` | No | It holds acknowledged batches that aren't written yet |
+| One container, or `single` mode | No | Every role and recent data are in one place |
+| Postgres, Valkey | No | Postgres is the source of truth; losing Valkey affects every request |
+
+The reasons in full are in
+[Spot and on-demand nodes](/docs/getting-started/requirements/#spot-and-on-demand-nodes). The Spot
+figures on the cloud pages use these layouts:
+
+| | On demand | Spot |
+| --- | --- | --- |
+| HA Site | 1 × 8 vCPU (1 `api`, 1 `broker`) and 2 × 2 vCPU (1 `broker` each) | 1 × 8 vCPU (1 `api`, 1 `worker`) |
+| Large Site | 2 × 8 vCPU (1 `api`, 1 `broker` each) and 1 × 4 vCPU (1 `broker`) | 2 × 16 vCPU (2 `api`, 1 `worker`, 2 `querier`) |
+
+## Next to a Datadog bill
+
+Datadog publishes list prices, so the same volume can be priced for one case: **100 GB a day, all of
+it logs, kept 30 days**. Prices are Datadog's US list prices, billed annually, from its
+[price list](https://www.datadoghq.com/pricing/list/) and
+[log management pricing](https://www.datadoghq.com/pricing/?product=log-management), read on {CHECKED}.
+Datadog also charges per event, so the sum needs an event size. Here it is
+{count(DATADOG.bytesPerEvent)} bytes, which makes {count(datadogLogs('ha').millionEvents)} million events a month.
+
+| | Arithmetic | Monthly |
+| --- | --- | --- |
+| Ingestion | {count(datadogLogs('ha').gb)} GB × {usdUnit(DATADOG.ingestPerGb)} | {usd(datadogLogs('ha').ingest)} |
+| Standard indexing, 30 days | {count(datadogLogs('ha').millionEvents)} million events × {usdUnit(DATADOG.indexed30dPerMillion)} | {usd(datadogLogs('ha').indexed)} |
+| **Datadog, standard indexing** | | **{usd(datadogLogs('ha').standardTotal)}** |
+| Or Flex Logs Starter, 30 days | {count(datadogLogs('ha').millionEvents)} million events × {usdUnit(DATADOG.flexStarterPerMillion)} | {usd(datadogLogs('ha').flex)} |
+| **Datadog, Flex Logs Starter** | | **{usd(datadogLogs('ha').flexTotal)}** |
+| **Obzly, HA Site** | Cloud bill only | **{usd(Math.min(...haBills))} to {usd(Math.max(...haBills))}** |
+
+Read it with care:
+
+- **The two sums buy different things.** Datadog's includes running the platform. The Obzly figure is
+  only the cloud bill: you install it, upgrade it and answer for it when it breaks.
+- **Event size changes the answer.** At 500 bytes the event charges double; at 2,000 they halve.
+- **You can index part of your logs.** Indexing half of these halves the indexing line. List prices
+  are before any discount you negotiate, on both sides.
+- **Flex Logs Starter comes much closer in price**, but [Datadog's documentation](https://docs.datadoghq.com/logs/log_configuration/flex_logs/)
+  says monitors aren't supported on it.
+- **This is logs only.** Datadog bills hosts, APM and custom metrics separately. On Obzly, traces and
+  metrics count towards the same daily volume.
+- **There is no figure for 1 TB a day**, because that is past the size Datadog recommends Flex Logs
+  Starter for, and it doesn't publish the price of the compute the next plan needs.
+
+For features, including where Datadog is ahead, see [Obzly and Datadog](/compare/datadog/).
+
+## Questions
+
+### Is there a license fee?
+
+No. Every feature is in one Apache 2.0 image, with no paid edition and no charge per user, host or GB.
+
+### Which cloud is cheapest?
+
+It depends on size and retention. With 30 days kept, the three are close at 100 GB a day, and Azure is
+lowest at 1 TB a day because it doesn't charge for traffic between zones. With 1 year kept at 1 TB a
+day, AWS is lowest at {usd(HEADLINE_1Y.aws.large)}, because Obzly can use S3 there. Where your applications already run usually matters
+more: sending telemetry to another cloud adds internet egress to every GB.
+
+### How do I estimate a volume in between?
+
+Take the nearest size. Scale the traffic, load balancer and storage lines by your volume, and
+take replicas from [Sizing for your volume](/docs/getting-started/requirements/#sizing-for-your-volume).
+
+### What does a second Site cost?
+
+About the same again, plus a small [control plane](/docs/deploy/multi-site/), which stores no
+telemetry.

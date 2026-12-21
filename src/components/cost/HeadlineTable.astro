@@ -1,0 +1,56 @@
+---
+// Three clouds by three sizes, rounded. All figures come from src/data/cost.ts.
+import { CLOUDS, CLOUD_IDS, HEADLINE, SIZES, SIZE_IDS, roundHeadline, total, usd } from '../../data/cost';
+---
+
+<table class="cost-table">
+	<thead>
+		<tr>
+			<th scope="col">Monthly, list price</th>
+			{
+				SIZE_IDS.map((s) => (
+					<th scope="col" class="num">
+						{SIZES[s].name}
+						<br />
+						<small>{SIZES[s].volume}</small>
+					</th>
+				))
+			}
+		</tr>
+	</thead>
+	<tbody>
+		{
+			CLOUD_IDS.map((c) => (
+				<tr>
+					<th scope="row">
+						<a href={`/docs/cost/${c === 'gcp' ? 'google-cloud' : c}/`}>{CLOUDS[c].name}</a>
+						<br />
+						<small>{CLOUDS[c].region}</small>
+					</th>
+					{SIZE_IDS.map((s) => (
+						<td class="num">
+							<strong>{usd(HEADLINE[c][s])}</strong>
+							<br />
+							<small>{usd(roundHeadline(total(c, s, { retentionDays: 365 })))} at 1 year</small>
+						</td>
+					))}
+				</tr>
+			))
+		}
+	</tbody>
+</table>
+
+<style>
+	.num {
+		text-align: end;
+		font-variant-numeric: tabular-nums;
+	}
+	tbody th {
+		text-align: start;
+		font-weight: 400;
+	}
+	small {
+		color: var(--sl-color-gray-3);
+		font-weight: 400;
+	}
+</style>

@@ -1,6 +1,6 @@
 ---
 title: Docs overview
-description: What Obzly is, what it needs to run, and where to find each part of the documentation.
+description: Install, deploy and operate Obzly, the open-source, self-hosted observability platform. Guides, reference architectures, best practices and runbooks.
 ---
 
 {/* Source: obzly/README.md, obzly/docs/releases/v1.2.0.md */}
@@ -100,7 +100,42 @@ volumes, and which parts can run on Spot nodes, see [System requirements](/docs/
 	/>
 </CardGrid>
 
-## How-tos
+## Reference architectures
+
+<CardGrid>
+	<LinkCard
+		title="AWS on EKS"
+		description="Node pools, storage access, sizes and failure behaviour on Amazon EKS."
+		href="/docs/architectures/aws-eks/"
+	/>
+	<LinkCard
+		title="Azure on AKS"
+		description="The same Site on Azure Kubernetes Service, with an S3-compatible store."
+		href="/docs/architectures/azure-aks/"
+	/>
+	<LinkCard
+		title="Google Cloud on GKE"
+		description="The same Site on Google Kubernetes Engine, with an S3-compatible store."
+		href="/docs/architectures/google-gke/"
+	/>
+	<LinkCard
+		title="On-premises"
+		description="Your own Kubernetes or hosts, with S3-compatible storage such as MinIO."
+		href="/docs/architectures/on-premises/"
+	/>
+	<LinkCard
+		title="Multi-region"
+		description="A Site per region behind one control plane."
+		href="/docs/architectures/multi-region/"
+	/>
+	<LinkCard
+		title="Cost to run"
+		description="Line-by-line monthly estimates for three sizes on AWS, Azure and Google Cloud."
+		href="/docs/cost/"
+	/>
+</CardGrid>
+
+## Send data
 
 <CardGrid>
 	<LinkCard
@@ -109,14 +144,49 @@ volumes, and which parts can run on Spot nodes, see [System requirements](/docs/
 		href="/docs/how-to/kubernetes-otel-collector/"
 	/>
 	<LinkCard
+		title="Linux and Docker hosts"
+		description="Collect logs and metrics from a VM or a Docker host."
+		href="/docs/how-to/linux-and-docker-hosts/"
+	/>
+	<LinkCard
+		title="Instrument your app"
+		description="OpenTelemetry setup for Node.js, Python, Java, Go and .NET."
+		href="/docs/how-to/instrument-your-app/"
+	/>
+	<LinkCard
+		title="Prometheus remote-write"
+		description="Send metrics from a Prometheus you already run."
+		href="/docs/how-to/prometheus-remote-write/"
+	/>
+	<LinkCard
+		title="AWS logs"
+		description="CloudWatch, CloudTrail, load balancer, WAF and S3 logs."
+		href="/docs/how-to/aws-sources/"
+	/>
+	<LinkCard
+		title="Troubleshoot missing data"
+		description="Find out whether data was sent, refused or stored under another name."
+		href="/docs/how-to/troubleshoot-missing-data/"
+	/>
+</CardGrid>
+
+## How-tos
+
+<CardGrid>
+	<LinkCard
 		title="Explore logs"
 		description="Layouts, charts, heatmaps, range comparison, pattern trends and themes."
 		href="/docs/how-to/explore-logs/"
 	/>
 	<LinkCard
-		title="Web analytics"
-		description="Visitors, URLs, 404s, referrers and countries from your access logs."
-		href="/docs/how-to/web-analytics/"
+		title="Traces and the service map"
+		description="Find a slow or failing request and the call behind it."
+		href="/docs/how-to/traces/"
+	/>
+	<LinkCard
+		title="Dashboards"
+		description="Build, import and share dashboards over every signal."
+		href="/docs/how-to/dashboards/"
 	/>
 	<LinkCard
 		title="Grafana and PromQL"
@@ -124,14 +194,14 @@ volumes, and which parts can run on Spot nodes, see [System requirements](/docs/
 		href="/docs/how-to/grafana-promql/"
 	/>
 	<LinkCard
-		title="AI assistants (MCP)"
-		description="Connect Claude Code, Cursor and others to your data, read-only or with opt-in write tools."
-		href="/docs/how-to/mcp/"
-	/>
-	<LinkCard
 		title="Alerts"
 		description="Rules with severities, shared channels, message templates and incident notifications."
 		href="/docs/how-to/alerts/"
+	/>
+	<LinkCard
+		title="Incidents"
+		description="How errors are grouped, and what an incident shows."
+		href="/docs/how-to/incidents/"
 	/>
 	<LinkCard
 		title="Synthetic monitoring"
@@ -154,14 +224,104 @@ volumes, and which parts can run on Spot nodes, see [System requirements](/docs/
 		href="/docs/how-to/cloud-cost-posture/"
 	/>
 	<LinkCard
+		title="Web analytics"
+		description="Visitors, URLs, 404s, referrers and countries from your access logs."
+		href="/docs/how-to/web-analytics/"
+	/>
+	<LinkCard
+		title="AI observability"
+		description="Cost, tokens and sessions for coding agents and LLM apps."
+		href="/docs/how-to/ai-observability/"
+	/>
+	<LinkCard
+		title="AI assistants (MCP)"
+		description="Connect Claude Code, Cursor and others to your data, read-only or with opt-in write tools."
+		href="/docs/how-to/mcp/"
+	/>
+</CardGrid>
+
+## Administer
+
+<CardGrid>
+	<LinkCard
+		title="Users, roles and API keys"
+		description="Projects, teams, roles, key scopes and the audit log."
+		href="/docs/how-to/users-roles-api-keys/"
+	/>
+	<LinkCard
 		title="SSO and SCIM"
 		description="OIDC sign-in, group mapping and user provisioning."
 		href="/docs/how-to/sso-scim/"
 	/>
 	<LinkCard
+		title="Retention and sampling"
+		description="Set how long each signal is kept, and what to sample."
+		href="/docs/how-to/retention-and-sampling/"
+	/>
+	<LinkCard
 		title="Promoted fields"
 		description="Typed columns for fast filters and number ranges."
 		href="/docs/how-to/promoted-fields/"
+	/>
+</CardGrid>
+
+## Best practices
+
+<CardGrid>
+	<LinkCard
+		title="Production checklist"
+		description="What to have in place before you depend on Obzly."
+		href="/docs/best-practices/production-checklist/"
+	/>
+	<LinkCard
+		title="Security hardening"
+		description="Settings to change, and why, before production."
+		href="/docs/best-practices/security-hardening/"
+	/>
+	<LinkCard
+		title="Instrumentation"
+		description="Names, attributes and levels that make data useful later."
+		href="/docs/best-practices/instrumentation/"
+	/>
+	<LinkCard
+		title="Retention and sampling"
+		description="Keep what you use, and spend less on the rest."
+		href="/docs/best-practices/retention-and-sampling/"
+	/>
+	<LinkCard
+		title="Alert design"
+		description="Alerts people act on, and fewer of them."
+		href="/docs/best-practices/alert-design/"
+	/>
+	<LinkCard
+		title="Multi-tenancy"
+		description="Split teams, environments and customers safely."
+		href="/docs/best-practices/multi-tenancy/"
+	/>
+</CardGrid>
+
+## Migrate
+
+<CardGrid>
+	<LinkCard
+		title="From Datadog"
+		description="Agents, monitors, dashboards and log pipelines."
+		href="/docs/migrate/datadog/"
+	/>
+	<LinkCard
+		title="From Splunk"
+		description="Forwarders, HEC, SPL searches and alerts."
+		href="/docs/migrate/splunk/"
+	/>
+	<LinkCard
+		title="From Elastic"
+		description="Beats, Elastic Agent, KQL and Kibana."
+		href="/docs/migrate/elastic/"
+	/>
+	<LinkCard
+		title="From Grafana LGTM"
+		description="Loki, Tempo and Mimir, with your Grafana kept."
+		href="/docs/migrate/grafana/"
 	/>
 </CardGrid>
 

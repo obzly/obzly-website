@@ -1,0 +1,47 @@
+---
+// Hourly prices of the machines used in the bills and options. From src/data/cost.ts.
+import { CLOUDS, usdUnit, type Arch, type CloudId } from '../../data/cost';
+
+interface Props {
+	cloud: CloudId;
+}
+const c = CLOUDS[Astro.props.cloud];
+const machines = (['x86', 'arm64'] as Arch[]).flatMap((arch) =>
+	([2, 4, 8, 16] as const).map((vcpu) => ({ vcpu, ...c.nodes[arch][vcpu] })),
+);
+const show = (n?: number) => (n === undefined ? 'Not used' : usdUnit(Number(n.toFixed(6))));
+---
+
+<table class="cost-table">
+	<thead>
+		<tr>
+			<th scope="col">Machine</th>
+			<th scope="col">Size</th>
+			<th scope="col" class="num"><a href={c.nodeSources['on-demand']}>On demand</a></th>
+			<th scope="col" class="num"><a href={c.nodeSources.spot}>Spot</a></th>
+			<th scope="col" class="num"><a href={c.nodeSources.commitment}>1-year commitment</a></th>
+		</tr>
+	</thead>
+	<tbody>
+		{
+			machines.map((m) => (
+				<tr>
+					<td>{m.name}</td>
+					<td>
+						{m.vcpu} vCPU, {m.vcpu * 4} GiB
+					</td>
+					<td class="num">{show(m.onDemand)}</td>
+					<td class="num">{show(m.spot)}</td>
+					<td class="num">{show(m.oneYear)}</td>
+				</tr>
+			))
+		}
+	</tbody>
+</table>
+
+<style>
+	.num {
+		text-align: end;
+		font-variant-numeric: tabular-nums;
+	}
+</style>

@@ -2,7 +2,10 @@
 // are sourced on each tool's own comparison page.
 import type { State } from './types';
 
+/** When the first six tools were checked. Newer pages carry their own `checked` date. */
 export const CHECKED = '27 October 2026';
+/** The latest date any cell below was checked. */
+export const CHECKED_LATEST = '22 December 2026';
 
 /** Column order; `slug` links the column header to its comparison page. */
 export const TOOLS: { name: string; slug?: string }[] = [
@@ -13,6 +16,9 @@ export const TOOLS: { name: string; slug?: string }[] = [
 	{ name: 'SigNoz', slug: 'signoz' },
 	{ name: 'Datadog', slug: 'datadog' },
 	{ name: 'Splunk', slug: 'splunk' },
+	{ name: 'New Relic', slug: 'new-relic' },
+	{ name: 'Dynatrace', slug: 'dynatrace' },
+	{ name: 'ClickStack', slug: 'clickstack' },
 ];
 
 type Cell = [State, string];
@@ -28,6 +34,9 @@ export const ROWS: { cap: string; cells: Cell[] }[] = [
 			['yes', 'Community or Enterprise'],
 			['no', 'SaaS; BYOC Logs only'],
 			['part', 'Splunk Enterprise for logs'],
+			['no', 'SaaS; Federated Logs in your S3'],
+			['paid', 'Dynatrace Managed, by license'],
+			['yes', 'Open source'],
 		],
 	},
 	{
@@ -40,6 +49,9 @@ export const ROWS: { cap: string; cells: Cell[] }[] = [
 			['part', 'MIT; ee/ proprietary'],
 			['no', 'Proprietary'],
 			['no', 'Proprietary'],
+			['no', 'Proprietary; agents Apache 2.0'],
+			['no', 'Proprietary'],
+			['yes', 'MIT; ClickHouse Apache 2.0'],
 		],
 	},
 	{
@@ -52,18 +64,24 @@ export const ROWS: { cap: string; cells: Cell[] }[] = [
 			['part', 'ClickHouse, Keeper, Postgres, collector'],
 			['no', 'Nothing (SaaS)'],
 			['part', 'Forwarders, indexers, search heads'],
+			['no', 'Nothing (SaaS)'],
+			['part', 'Nothing (SaaS), or a Managed cluster'],
+			['part', 'ClickHouse, Keeper, MongoDB, collector'],
 		],
 	},
 	{
 		cap: 'Data in your object storage',
 		cells: [
-			['yes', 'Parquet on S3, GCS, Azure'],
+			['yes', 'Parquet on S3 or S3-compatible'],
 			['yes', 'Primary store for all signals'],
 			['paid', 'Searchable snapshots: Enterprise'],
 			['yes', 'Parquet on S3, GCS, Azure'],
 			['part', 'Optional S3/GCS cold tier'],
 			['part', 'Log archives to your bucket'],
 			['part', 'SmartStore (Enterprise)'],
+			['part', 'Logs only, on S3, as an add-on'],
+			['unsup', 'Grail (SaaS) or node disks'],
+			['part', 'Optional S3 or Azure disk'],
 		],
 	},
 	{
@@ -76,6 +94,9 @@ export const ROWS: { cap: string; cells: Cell[] }[] = [
 			['yes', 'Logs, metrics, traces'],
 			['yes', 'All three, agentless intake'],
 			['part', 'Traces and metrics; logs via HEC'],
+			['yes', 'Logs, metrics, traces'],
+			['yes', 'All three over HTTP; no gRPC'],
+			['yes', 'Logs, metrics, traces'],
 		],
 	},
 	{
@@ -88,6 +109,9 @@ export const ROWS: { cap: string; cells: Cell[] }[] = [
 			['part', 'PromQL in dashboards; no remote write'],
 			['part', 'Remote write via Pipelines (preview); no PromQL'],
 			['unsup', 'Collector only; PromQL unsupported'],
+			['part', 'Remote write; PromQL becomes NRQL'],
+			['unsup', 'Scrapes only; PromQL unsupported'],
+			['part', 'Both off by default'],
 		],
 	},
 	{
@@ -100,18 +124,24 @@ export const ROWS: { cap: string; cells: Cell[] }[] = [
 			['no', 'Rebuild by hand'],
 			['part', 'Migration tool in preview'],
 			['unsup', 'Dashboard import unsupported'],
+			['yes', 'Translated by a REST API'],
+			['no', 'Rebuild by hand'],
+			['unsup', 'Dashboard import undocumented'],
 		],
 	},
 	{
 		cap: 'Synthetic checks',
 		cells: [
-			['part', 'HTTP, TLS, TCP, DNS, ICMP; no browser'],
+			['part', 'HTTP to ICMP, page loads; no scripted browser'],
 			['saas', 'Grafana Cloud, incl. browser'],
 			['yes', 'HTTP, TCP, ICMP, browser'],
-			['part', 'Beta; private locations paid'],
+			['part', 'Browser, HTTP; private locations paid'],
 			['no', 'Collector httpcheck only'],
 			['yes', 'API, browser, private locations'],
 			['yes', 'API, uptime, browser'],
+			['yes', 'Ping, API, browser, private locations'],
+			['yes', 'HTTP, browser, ICMP, TCP, DNS'],
+			['unsup', 'Not documented'],
 		],
 	},
 	{
@@ -124,6 +154,9 @@ export const ROWS: { cap: string; cells: Cell[] }[] = [
 			['part', 'Frontend monitoring; no profiling'],
 			['paid', 'Both, billed separately'],
 			['yes', 'Both'],
+			['yes', 'RUM, replay, Java profiling'],
+			['yes', 'Both'],
+			['part', 'Session replay; no profiling'],
 		],
 	},
 	{
@@ -136,6 +169,9 @@ export const ROWS: { cap: string; cells: Cell[] }[] = [
 			['paid', 'SAML/OIDC paid; Google free'],
 			['paid', 'SAML on Pro and up'],
 			['yes', 'SAML'],
+			['paid', 'SAML on paid editions'],
+			['yes', 'SAML; OIDC on Managed'],
+			['saas', 'SAML in the managed service'],
 		],
 	},
 	{
@@ -145,9 +181,12 @@ export const ROWS: { cap: string; cells: Cell[] }[] = [
 			['paid', 'Enterprise or Cloud'],
 			['paid', 'Audit Gold+; SCIM unsupported'],
 			['paid', 'Audit paid; SCIM not documented'],
-			['no', 'No audit log yet'],
+			['paid', 'Audit log paid; SCIM unsupported'],
 			['paid', 'SCIM Pro+; audit +2% of spend'],
 			['part', 'SCIM platform only; audit on both'],
+			['paid', 'SCIM Pro+; audit events included'],
+			['yes', 'Both'],
+			['saas', 'ClickHouse Cloud'],
 		],
 	},
 	{
@@ -160,6 +199,9 @@ export const ROWS: { cap: string; cells: Cell[] }[] = [
 			['unsup', 'Federation unsupported'],
 			['part', 'Child orgs, same site'],
 			['part', 'Federated Search (platform)'],
+			['part', 'Many accounts, one region by default'],
+			['part', 'Remote data through code tiles'],
+			['unsup', 'Not documented'],
 		],
 	},
 ];

@@ -161,7 +161,7 @@ The raw access logs themselves are not changed: the setting applies to the rollu
 
 Countries are looked up from each visitor's address range when the hour is summarised. Obzly
 bundles the **DB-IP Lite** country database, licensed under
-[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); as the licence requires, the report
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); as the license requires, the report
 shows "IP geolocation by DB-IP". Addresses the database doesn't place (private ranges, for example)
 show as unknown.
 

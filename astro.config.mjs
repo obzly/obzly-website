@@ -20,7 +20,7 @@ export default defineConfig({
 			// Share image and breadcrumb structured data on every docs page (src/seo/).
 			routeMiddleware: './src/routeData.ts',
 			// The marketing pages are plain Astro pages in src/pages/, outside the docs collection.
-			plugins: [starlightLinksValidator({ exclude: ['/', '/features/', '/architecture/', '/community/', '/donate/', '/disclaimer/'] })],
+			plugins: [starlightLinksValidator({ exclude: ['/', '/features/', '/enterprise/', '/architecture/', '/compare/', '/compare/*/', '/community/', '/donate/', '/disclaimer/'] })],
 			sidebar: [
 				{
 					label: 'Getting started',
@@ -44,21 +44,81 @@ export default defineConfig({
 					],
 				},
 				{
-					label: 'How-tos',
+					label: 'Reference architectures',
+					items: [
+						{ label: 'Overview', slug: 'docs/architectures' },
+						{ label: 'AWS (EKS)', slug: 'docs/architectures/aws-eks' },
+						{ label: 'Azure (AKS)', slug: 'docs/architectures/azure-aks' },
+						{ label: 'Google Cloud (GKE)', slug: 'docs/architectures/google-gke' },
+						{ label: 'On-premises', slug: 'docs/architectures/on-premises' },
+						{ label: 'Multi-region', slug: 'docs/architectures/multi-region' },
+					],
+				},
+				{
+					label: 'Cost to run',
+					items: [
+						{ label: 'Overview', slug: 'docs/cost' },
+						{ label: 'AWS', slug: 'docs/cost/aws' },
+						{ label: 'Azure', slug: 'docs/cost/azure' },
+						{ label: 'Google Cloud', slug: 'docs/cost/google-cloud' },
+					],
+				},
+				{
+					label: 'Send data',
 					items: [
 						'docs/how-to/kubernetes-otel-collector',
+						'docs/how-to/linux-and-docker-hosts',
+						'docs/how-to/instrument-your-app',
+						'docs/how-to/prometheus-remote-write',
+						'docs/how-to/aws-sources',
+						'docs/how-to/troubleshoot-missing-data',
+					],
+				},
+				{
+					label: 'How-tos',
+					items: [
 						'docs/how-to/explore-logs',
-						'docs/how-to/web-analytics',
+						'docs/how-to/traces',
+						'docs/how-to/dashboards',
+						'docs/how-to/grafana-promql',
+						'docs/how-to/alerts',
+						'docs/how-to/incidents',
 						'docs/how-to/synthetics',
 						'docs/how-to/infrastructure',
 						'docs/how-to/cloud-connections',
 						'docs/how-to/cloud-cost-posture',
-						'docs/how-to/grafana-promql',
-						'docs/how-to/mcp',
+						'docs/how-to/web-analytics',
 						'docs/how-to/ai-observability',
-						'docs/how-to/alerts',
+						'docs/how-to/mcp',
+					],
+				},
+				{
+					label: 'Administer',
+					items: [
+						'docs/how-to/users-roles-api-keys',
 						'docs/how-to/sso-scim',
+						'docs/how-to/retention-and-sampling',
 						'docs/how-to/promoted-fields',
+					],
+				},
+				{
+					label: 'Best practices',
+					items: [
+						'docs/best-practices/production-checklist',
+						'docs/best-practices/security-hardening',
+						'docs/best-practices/instrumentation',
+						'docs/best-practices/retention-and-sampling',
+						'docs/best-practices/alert-design',
+						'docs/best-practices/multi-tenancy',
+					],
+				},
+				{
+					label: 'Migrate',
+					items: [
+						'docs/migrate/datadog',
+						'docs/migrate/splunk',
+						'docs/migrate/elastic',
+						'docs/migrate/grafana',
 					],
 				},
 				{

@@ -1,0 +1,66 @@
+---
+// Product tour: real screens from the live demo (sample data), one per tab.
+// Every panel is in the HTML; the script only switches which one shows.
+import { Image } from 'astro:assets';
+import dashboards from '../../assets/shots/dashboards.webp';
+import logs from '../../assets/shots/logs.webp';
+import traces from '../../assets/shots/traces.webp';
+import infrastructure from '../../assets/shots/infrastructure.webp';
+import synthetics from '../../assets/shots/synthetics.webp';
+import cost from '../../assets/shots/cost.webp';
+import posture from '../../assets/shots/posture.webp';
+import ai from '../../assets/shots/ai-usage.webp';
+
+const views = [
+	{ id: 'dashboards', name: 'Dashboards', img: dashboards, title: 'Charts from every signal', text: 'Mix logs, traces and PromQL on one dashboard, start from a preset, or import a Grafana layout.', alt: 'Obzly dashboard with request rate, error rate and latency charts for a sample shop', href: '/features/#dashboards' },
+	{ id: 'logs', name: 'Logs', img: logs, title: 'Search with a query builder or SQL', text: 'Full-text and field search, live tail, patterns and anomalies across every source.', alt: 'Obzly Logs explorer with a volume chart by level above matching log lines', href: '/features/#logs' },
+	{ id: 'traces', name: 'Traces', img: traces, title: 'Follow a request end to end', text: 'Latency and errors for each route, with a waterfall beside the list.', alt: 'Obzly trace list with latency and status for each request', href: '/features/#traces' },
+	{ id: 'infrastructure', name: 'Infrastructure', img: infrastructure, title: 'Every asset, with its health', text: 'Clusters, hosts, pods and cloud resources, built from data you already send.', alt: 'Obzly Infrastructure overview with asset counts and health', href: '/features/#infrastructure' },
+	{ id: 'synthetics', name: 'Synthetics', img: synthetics, title: 'Uptime from your own locations', text: 'HTTP, TLS, TCP, DNS, ICMP and browser checks, run by probes you place.', alt: 'Obzly Synthetics overview with uptime and response time per monitor', href: '/features/#synthetics' },
+	{ id: 'cost', name: 'Cloud cost', img: cost, title: 'Know what your cloud costs, and why', text: 'Daily spend, forecasts, budgets, anomalies and savings for AWS and Azure.', alt: 'Obzly Cloud cost summary with daily spend and a forecast', href: '/features/#cloud' },
+	{ id: 'posture', name: 'Posture', img: posture, title: 'Security findings with fix steps', text: 'Score accounts against AWS and Azure benchmarks, and track what is resolved.', alt: 'Obzly Security posture with scores per standard', href: '/features/#cloud' },
+	{ id: 'ai', name: 'AI usage', img: ai, title: 'See what coding agents spend', text: 'Cost, tokens, cache use and sessions by model and user.', alt: 'Obzly AI Observability with cost and tokens by model', href: '/features/#ai' },
+];
+---
+
+<div class="tour" data-tour>
+	<div class="tour-tabs" role="tablist" aria-label="Platform views">
+		{views.map((v, i) => (
+			<button type="button" role="tab" id={`tab-${v.id}`} aria-controls={`panel-${v.id}`} aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1}>{v.name}</button>
+		))}
+	</div>
+	{views.map((v, i) => (
+		<div class="tour-panel" role="tabpanel" id={`panel-${v.id}`} aria-labelledby={`tab-${v.id}`} hidden={i !== 0}>
+			<div class="tour-text">
+				<h3>{v.title}</h3>
+				<p>{v.text} <a href={v.href}>Learn more</a></p>
+			</div>
+			<Image src={v.img} alt={v.alt} widths={[640, 960, 1400, 1900]} sizes="(min-width: 1240px) 1160px, 94vw" loading="lazy" />
+		</div>
+	))}
+</div>
+
+<script>
+	for (const tour of document.querySelectorAll<HTMLElement>('[data-tour]')) {
+		const tabs = [...tour.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+		const pick = (next: HTMLButtonElement) => {
+			for (const t of tabs) {
+				const on = t === next;
+				t.setAttribute('aria-selected', String(on));
+				t.tabIndex = on ? 0 : -1;
+				document.getElementById(t.getAttribute('aria-controls')!)!.hidden = !on;
+			}
+		};
+		tabs.forEach((t, i) => {
+			t.addEventListener('click', () => pick(t));
+			t.addEventListener('keydown', (e) => {
+				const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+				if (to === undefined) return;
+				e.preventDefault();
+				const next = tabs[(to + tabs.length) % tabs.length];
+				pick(next);
+				next.focus();
+			});
+		});
+	}
+</script>

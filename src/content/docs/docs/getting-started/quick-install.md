@@ -1,6 +1,6 @@
 ---
 title: Quick install
-description: Install Obzly on a single Debian or Ubuntu host with one command.
+description: Install self-hosted observability on one Debian or Ubuntu host with a single command. The script sets up Docker, Obzly, Postgres and Valkey.
 ---
 
 <!-- Source: obzly/install-obzly.sh -->

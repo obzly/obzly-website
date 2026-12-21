@@ -73,8 +73,8 @@ The **Cost** step first asks **Whose bills**:
 | **Through another connection** | A payer connection already reads this one's cost. Pick it under **Connection that reads this one's cost**. This connection needs no cost permissions of its own |
 
 A member connection shows **Via** and the payer connection's name in the list, and its cost is
-never read or counted twice. For example, `contoso-payer` reads every account of the Contoso
-Organization, and `contoso-prod` (account `111122223333`) reads its cost through `contoso-payer`.
+never read or counted twice. For example, `harborline-payer` reads every account of the Harborline
+Organization, and `harborline-prod` (account `111122223333`) reads its cost through `harborline-payer`.
 
 ### Data source
 
@@ -108,7 +108,7 @@ With **Automatic** or **FOCUS export only**, the wizard asks **Where the FOCUS e
 
 **AWS:** in the payer account, open **Billing and Cost Management → Data Exports → Create**, choose
 the FOCUS 1.2 table with AWS columns, delivered daily (overwrite), to an S3 bucket and prefix. Enter
-the **Bucket** (for example `contoso-billing`), its **Region** and the **Prefix** (for example
+the **Bucket** (for example `harborline-billing`), its **Region** and the **Prefix** (for example
 `focus`) in the wizard. The prefix is required: an empty one would give read access to the whole
 bucket. A connection saved with a bucket but no prefix keeps scanning, but saving it again needs
 the prefix, and a CloudFormation stack update fails until it's set.
@@ -135,7 +135,7 @@ aws cloudformation deploy --stack-name obzly-readonly \
     TrustedPrincipalArn=arn:aws:iam::111122223333:role/obzly-probe \
     ExternalId=hl-7f3c9a2e5b8d4c10 \
     Inventory=true Cost=true Posture=true \
-    ExportBucket=contoso-billing ExportPrefix=focus
+    ExportBucket=harborline-billing ExportPrefix=focus
 ```
 
 For Azure, keep [`obzly-cost-export.bicep`](https://github.com/obzly/obzly/blob/main/deploy/cloud/azure/obzly-cost-export.bicep)
@@ -147,7 +147,7 @@ az deployment sub create --name obzly-readonly --location westeurope \
   --parameters accessMode=federated resourceGroupName=obzly \
     issuer=https://obzly.harborline.example subject=probe:edge-north \
     inventory=true cost=true posture=true \
-    costExportStorageAccount=contosobilling costExportResourceGroup=billing
+    costExportStorageAccount=harborlinebilling costExportResourceGroup=billing
 ```
 
 Existing Azure reservations and savings plans also need **Reservations Reader** at

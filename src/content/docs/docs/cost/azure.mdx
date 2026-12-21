@@ -1,0 +1,135 @@
+---
+title: Obzly on Azure, cost line by line
+description: What self-hosted Obzly costs a month on Azure Kubernetes Service at 5 GB, 100 GB and 1 TB a day - every line priced, with Cobalt, Spot and reservations.
+---
+
+{/* Prices and totals: src/data/cost.ts */}
+
+import BillTable from '../../../../components/cost/BillTable.astro';
+import NodePrices from '../../../../components/cost/NodePrices.astro';
+import OptionsTable from '../../../../components/cost/OptionsTable.astro';
+import { CHECKED, CLOUDS, HEADLINE, HOURS, VERSION_DAYS, STORE_FILL, count, percent, storeDiskGib, total, usd } from '../../../../data/cost';
+
+In East US, Obzly costs about **{usd(HEADLINE.azure.starter)} a month** at 5 GB a day on one VM, **{usd(HEADLINE.azure.ha)}** at
+100 GB a day on a three-zone AKS cluster, and **{usd(HEADLINE.azure.large)}** at 1 TB a day. These are Azure list
+prices read on {CHECKED}, with 30 days' retention and on-demand x86 nodes. The sizes, method and
+assumptions are on [What it costs to run Obzly](/docs/cost/).
+
+:::caution[These bills include an object store you run]
+Obzly v1.3.5 can't write to Azure Blob Storage, because it has no driver for it. The two cluster sizes
+use an S3-compatible store on Azure disks instead. With a native driver, the same Large Site would cost about
+{usd(total('azure', 'large', { store: 'bucket' }))}. See [Obzly on Azure AKS](/docs/architectures/azure-aks/#object-storage).
+:::
+
+Each unit price links to its source, in most cases a query to the
+[Azure Retail Prices API](https://learn.microsoft.com/en-us/rest/api/cost-management/retail-prices/azure-retail-prices),
+which answers in JSON.
+
+## Starter: 5 GB a day
+
+One `D2s v6` running Obzly, Postgres and Valkey with
+[Docker Compose](/docs/getting-started/docker-compose/). TLS ends in a proxy on the VM, so there is
+no load balancer. Azure bills Premium SSD by disk tier, so the 50 GiB it needs is a 64 GiB P6.
+
+<BillTable cloud="azure" size="starter" />
+
+## HA Site: 100 GB a day
+
+Three `D8s v6` nodes in an AKS cluster, one in each zone, with the [Helm chart](/docs/deploy/helm/)
+in `ha` mode. A Standard Load Balancer sends traffic to an ingress controller in the cluster.
+
+<BillTable cloud="azure" size="ha" />
+
+## Large Site: 1 TB a day
+
+Three `D16s v6` nodes, two `querier` replicas and a managed Redis.
+
+<BillTable cloud="azure" size="large" />
+
+## Cobalt, Spot and reservations
+
+The whole bill, with only the nodes and their disks changed:
+
+<OptionsTable cloud="azure" />
+
+- **Spot** covers what [the docs allow](/docs/cost/#what-can-run-on-spot): one of two `api` replicas and
+  the `worker` on an HA Site; two of four `api`, the `worker` and both `querier`s on a Large Site.
+  Spot prices change over time.
+- **The reservation** is applied to every node. It doesn't cover PostgreSQL or Redis.
+
+### Node prices
+
+US dollars an hour. Azure lists a reservation as one price for the year; here it is divided by
+8,760 hours. It was read for x86 only.
+
+<NodePrices cloud="azure" />
+
+## What to change first on Azure
+
+### Nodes
+
+Traffic between zones is free: Microsoft says it
+["doesn't charge for data transfer between availability zones in the same region"](https://learn.microsoft.com/en-us/azure/reliability/availability-zones-overview).
+That leaves nodes as the largest part of the bill, so buy those well first.
+
+### Disks
+
+- **Brokers**: these bills use Premium SSD v2, paid by the GiB. Your StorageClass must create that type;
+  see [Azure disks on AKS](https://learn.microsoft.com/en-us/azure/aks/create-volume-azure-disk). Set it in
+  `broker.storage.storageClass`.
+- **Zone-redundant disks cost more** and brokers don't need them: they already keep three copies in
+  three zones.
+- **Node disks are billed by tier.** A 130 GiB disk costs the same as a 256 GiB one.
+
+### The object store
+
+The Large Site's store needs {count(storeDiskGib('large', 30))} GiB of disk for 30 days and {count(storeDiskGib('large', 365))} GiB for 1 year. That
+covers the data, parity, {VERSION_DAYS} days of old versions, and disks no more than {percent(STORE_FILL, 1)} full.
+
+- **Retention is the biggest lever.** Set it per project and signal, and shorten old versions if your
+  recovery plan allows.
+- **Slower disks cost less.** These bills use Premium SSD v2. Test your searches before you move the
+  store to a cheaper type.
+- **An S3-compatible store you already run** replaces these lines, if it is close to the cluster.
+
+### NAT Gateway
+
+One StandardV2 gateway spans the zones and
+[costs the same as Standard](https://learn.microsoft.com/en-us/azure/nat-gateway/nat-overview), so there
+is no need for one in each zone. Keep the object store inside the virtual network, so telemetry doesn't
+go through NAT at {`$${CLOUDS.azure.prices.natData.usd}`} a GB.
+
+### AKS tier
+
+The bills include the Standard tier, {usd(CLOUDS.azure.prices.cluster.usd * HOURS)} a month, for its uptime SLA. The Free tier has none.
+
+## Questions
+
+### Does Azure Managed Redis work with Obzly?
+
+Obzly ships with Valkey, and its docs name ElastiCache as a managed option, not Azure Managed Redis.
+Test it before you rely on it: use the non-clustered policy, and set `VALKEY_IS_SSL` for TLS.
+Otherwise run Valkey on its own on-demand node.
+
+### Does Obzly need Azure Files or a shared disk?
+
+No. Replicas share data through the S3-compatible store. Only the store and the brokers have volumes.
+
+### Can I run it without AKS?
+
+Yes. One container on a VM carries 5 GB a day, and the
+[Minimum table](/docs/getting-started/requirements/#minimum) goes to 100 GB a day on one bigger
+machine with managed Postgres. You lose failover.
+
+## Check it yourself
+
+- [Azure Pricing Calculator](https://azure.microsoft.com/en-us/pricing/calculator/)
+- Price pages: [Virtual Machines](https://azure.microsoft.com/en-us/pricing/details/virtual-machines/linux/),
+  [AKS](https://azure.microsoft.com/en-us/pricing/details/kubernetes-service/),
+  [Managed Disks](https://azure.microsoft.com/en-us/pricing/details/managed-disks/),
+  [PostgreSQL](https://azure.microsoft.com/en-us/pricing/details/postgresql/flexible-server/),
+  [Managed Redis](https://azure.microsoft.com/en-us/pricing/details/managed-redis/),
+  [Load Balancer](https://azure.microsoft.com/en-us/pricing/details/load-balancer/),
+  [Bandwidth](https://azure.microsoft.com/en-us/pricing/details/bandwidth/)
+- To build it, see [Obzly on Azure Kubernetes Service](/docs/architectures/azure-aks/) and [Helm](/docs/deploy/helm/)
+- To watch your Azure bill in Obzly, see [Cloud cost and posture](/docs/how-to/cloud-cost-posture/)

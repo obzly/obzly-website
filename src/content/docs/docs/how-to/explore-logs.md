@@ -59,7 +59,8 @@ in the range.
 
 Select **Save to dashboard**, give the panel a title, and pick a dashboard or **New dashboard…**.
 The panel keeps the search, split and measure, and follows the dashboard's time range. Time series,
-Top values, Table and Donut can be saved; heatmaps and comparisons can't.
+Top values, Table and Donut can be saved; heatmaps and comparisons can't. See
+[Build a dashboard](/docs/how-to/dashboards/).
 
 ### Dashboard presets, speed and sharing
 
@@ -174,7 +175,8 @@ was first seen. Then:
 - **Show these logs** or **Hide this pattern** on the **Search** tab.
 - **Alert when it appears:** creates an alert rule that fires when the pattern logs in a 5-minute
   window. Pick its channels in **Alerts › Rules**.
-- **Sampling…:** add a sampling rule for the pattern (see below). Error lines are never sampled.
+- **Sampling…:** add a sampling rule for the pattern (see below). It is off for error patterns. To sample
+  errors, you would have to [write a rule by hand](/docs/how-to/retention-and-sampling/#sample-logs).
 
 ## Volume & noise
 

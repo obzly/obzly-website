@@ -1,6 +1,6 @@
 ---
 title: Configuration
-description: Every environment variable Obzly reads at startup, with its default and what it controls.
+description: "Every environment variable Obzly reads at startup, with its default and what it controls: ingest, storage, queries, sign-in, retention and MCP."
 ---
 
 Obzly is configured entirely through environment variables read at startup. Where you set them
@@ -63,7 +63,7 @@ the last 30 seconds come from its memory, and workers keep the shards they hold.
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `OBJECT_STORAGE_URL` | empty (local disk only) | `s3://bucket?region=...`, `gs://bucket` or `azblob://container`. For MinIO: `s3://bucket?endpoint=http://minio:9000&region=us-east-1&use_path_style=true&disable_https=true&hostname_immutable=true`. **Required for the HA shape**, because replicas read segments other replicas wrote. Credentials come from the cloud SDK chain (IRSA, workload identity, `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`) |
+| `OBJECT_STORAGE_URL` | empty (local disk only) | `s3://bucket?region=...`. Only S3 and S3-compatible stores work: there is no driver for `gs://` or `azblob://`. For MinIO: `s3://bucket?endpoint=http://minio:9000&region=us-east-1&use_path_style=true&disable_https=true&hostname_immutable=true`. **Required for the HA shape**, because replicas read segments other replicas wrote. Credentials come from the cloud SDK chain (IRSA, `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`) |
 | `COLD_CACHE_MAX_SIZE_MB` | `20000` | Local cache of segments downloaded back from object storage. Least recently used segments are evicted first. From v1.3.3 it takes at most 70% of its volume, and a download that would leave less than 10% free evicts older files first |
 
 ## Ingest buffer (JetStream) and brokers

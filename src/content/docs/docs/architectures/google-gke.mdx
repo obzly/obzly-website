@@ -1,0 +1,220 @@
+---
+title: Obzly on Google GKE, reference architecture
+description: Run highly available Obzly on Google Kubernetes Engine with Cloud SQL. Object storage options, sizes for 100 GB and 1 TB per day, timeouts and Helm values.
+---
+
+{/* Source: obzly/backend/cmd/main.go, obzly/backend/go.mod, obzly/deploy/helm/obzly/values.yaml, obzly/deploy/helm/obzly/templates/service.yaml, obzly/docs/configuration.md, obzly/docs/releases/v1.2.4.md, obzly/docs/runbooks/dr.md */}
+
+import ReferenceArch from '../../../../components/diagrams/ReferenceArch.astro';
+import { googleGke } from '../../../../data/architectures';
+
+One Obzly Site on a regional Google Kubernetes Engine cluster across three zones, with Cloud SQL for
+the catalog. As on Azure, object storage needs a decision first.
+
+:::caution[No native Cloud Storage driver]
+Obzly v1.3.5 opens object storage through its S3 driver only. A `gs://` address stops the process at
+start. Use an S3-compatible store, or test Cloud Storage's S3-compatible API yourself as
+[described below](#object-storage).
+:::
+
+<ReferenceArch id="arch-gke" diagram={googleGke} />
+
+## What is tested and what isn't
+
+| Part | Status |
+| --- | --- |
+| Helm chart on Kubernetes 1.23 or later | Maintained, and not tied to a cloud |
+| Object storage on MinIO | Used by the project's own Docker examples |
+| Cloud Storage through its S3-compatible API | Not verified against real Cloud Storage |
+| GKE-specific manifests | None. The project's plain manifests target EKS |
+| The Google Cloud settings on this page (Ingress, BackendConfig, Spot labels) | Taken from Google's documentation. The project doesn't test them |
+
+Run a trial at your real volume before you depend on it.
+
+## Components and sizes
+
+From [System requirements](/docs/getting-started/requirements/#recommended). Pick a machine type
+with the CPU and memory shown.
+
+| Part | Runs on | 100 GB per day | 1 TB per day |
+| --- | --- | --- | --- |
+| `api` | GKE | 2 × 4 vCPU, 16 GiB | 4 × 4 vCPU, 16 GiB |
+| `worker` | GKE | 1 × 2 vCPU, 8 GiB | 1 × 4 vCPU, 16 GiB |
+| `querier` | GKE | In `api`, or 1 × 4 vCPU, 16 GiB | 2 × 4 vCPU, 16 GiB |
+| `broker` | GKE, standard nodes | 3 × 1 vCPU, 4 GiB, 50 GiB disk each | 3 × 2 vCPU, 8 GiB, 50 GiB disk each |
+| Postgres | Cloud SQL for PostgreSQL, [regional availability](https://docs.cloud.google.com/sql/docs/postgres/high-availability) | 2 vCPU, 8 GiB | 4 vCPU, 16 GiB |
+| Valkey | The chart's own pod, or your own | The chart's own pod | 2 vCPU, about 6 GiB |
+| Object storage, one year | S3-compatible store on persistent disks | 4.6 TB | 46 TB |
+
+The storage row is the data itself. A store that protects data with erasure coding or replicas needs
+more raw disk than that. See [Cost on Google Cloud](/docs/cost/google-cloud/).
+
+## Object storage
+
+Both options use a static access key. Workload Identity Federation for GKE can't be used, because it
+issues Google tokens and the S3 client signs requests with keys.
+
+### Option 1: an S3-compatible store
+
+Run MinIO or another S3-compatible store on persistent disks. Create a bucket with versioning, and
+an access key that can list the bucket and get, put, tag and delete objects. This is the option the
+values below use.
+
+### Option 2: Cloud Storage through its S3-compatible API
+
+Cloud Storage accepts S3 requests at `https://storage.googleapis.com` when they are signed with an
+[HMAC key](https://docs.cloud.google.com/storage/docs/interoperability). The address would be:
+
+```text
+s3://harborline-obzly?endpoint=https://storage.googleapis.com&region=auto&use_path_style=true
+```
+
+The project hasn't verified this against real Cloud Storage, and there is a known risk. Obzly uses
+version 2 of the AWS SDK for Go, which signs the `Accept-Encoding` header, and users of that SDK have
+reported Cloud Storage rejecting such requests with
+[`SignatureDoesNotMatch`](https://github.com/aws/aws-sdk-go-v2/issues/1816). Before you rely on it,
+check all of these on a test Site:
+
+1. New data reaches the bucket, and Site health shows no object storage errors.
+2. A search over data older than the local cache returns rows.
+3. Objects disappear when a short retention passes.
+
+If any of them fails, use option 1.
+
+## Helm values
+
+For 1 TB per day. For 100 GB, set `api.replicas: 2`, set `querier.replicas: 1` or
+`querier.enabled: false`, keep the chart's `broker.resources`, and keep `valkey.enabled: true`.
+
+```yaml title="values.yaml"
+mode: ha
+
+config:
+  objectStorageUrl: s3://obzly-segments?endpoint=https://minio.harborline.example&region=us-east-1&use_path_style=true&hostname_immutable=true
+  publicUrl: https://obzly.harborline.example
+  # Google's proxies, then the load balancer's own address.
+  trustedProxies: 130.211.0.0/22,35.191.0.0/16,203.0.113.20/32
+
+secrets:
+  # Keys: DATABASE_DSN, NATS_TOKEN, QUERIER_TOKEN, VALKEY_PASSWORD,
+  # AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY (the object store's key)
+  existingSecret: obzly-secrets
+
+service:
+  annotations:
+    cloud.google.com/neg: '{"ingress": true}'
+    cloud.google.com/backend-config: '{"ports": {"4005": "obzly"}}'
+
+ingress:
+  enabled: true
+  annotations:
+    kubernetes.io/ingress.class: gce
+  hosts:
+    - host: obzly.harborline.example
+  tls:
+    - secretName: obzly-tls
+
+api:
+  replicas: 4
+  resources:
+    requests: {cpu: "3", memory: 12Gi}
+    limits: {cpu: "4", memory: 14Gi}
+
+worker:
+  replicas: 1
+  resources:
+    requests: {cpu: "3", memory: 12Gi}
+    limits: {cpu: "4", memory: 12Gi}
+
+querier:
+  replicas: 2
+  resources:
+    requests: {cpu: "3", memory: 12Gi}
+    limits: {cpu: "4", memory: 14Gi}
+
+broker:
+  replicas: 3
+  storage:
+    size: 50Gi
+    storageClass: premium-rwo
+  affinity:
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+          - matchExpressions:
+              - key: cloud.google.com/gke-spot
+                operator: DoesNotExist
+  resources:
+    requests: {cpu: 1500m, memory: 4Gi}
+    limits: {memory: 6Gi}
+
+valkey:
+  enabled: false
+  external:
+    host: valkey.harborline.example
+    port: 6379
+    ssl: true
+```
+
+The Service annotation points at a `BackendConfig`, which holds the timeout and health check. Apply
+it in the same namespace before you install the chart:
+
+```yaml title="backendconfig.yaml"
+apiVersion: cloud.google.com/v1
+kind: BackendConfig
+metadata:
+  name: obzly
+  namespace: obzly
+spec:
+  timeoutSec: 180
+  healthCheck:
+    type: HTTP
+    requestPath: /api/v1/system/ready
+    port: 4005
+```
+
+## Network
+
+The [port table](/docs/architectures/#network-ports) is the same on every platform. On Google Cloud:
+
+- **Backend timeout.** GKE Ingress gives a backend
+  [30 seconds by default](https://docs.cloud.google.com/kubernetes-engine/docs/how-to/ingress-configuration).
+  The `BackendConfig` above raises it to 180.
+- **Ingress class.** GKE Ingress is chosen with the
+  [`kubernetes.io/ingress.class` annotation](https://docs.cloud.google.com/kubernetes-engine/docs/concepts/ingress),
+  not with `ingressClassName`, so leave `ingress.className` empty. Use `gce-internal` for an internal
+  load balancer.
+- **Client IP addresses.** The load balancer
+  [appends the client's address and then its own](https://docs.cloud.google.com/load-balancing/docs/https)
+  to `X-Forwarded-For`. Put its own address in `config.trustedProxies` as well as Google's proxy
+  ranges, or every request appears to come from the load balancer. Reserve a static address so it
+  doesn't change. A regional or internal load balancer connects from your proxy-only subnet instead:
+  trust that range.
+- **Network policies.** The chart's policies need network policy enforcement on the cluster. Without
+  it they are ignored.
+
+## Node placement
+
+- Use a regional cluster with nodes in three zones, so each broker gets its own.
+- Keep brokers off [Spot VMs](https://docs.cloud.google.com/kubernetes-engine/docs/concepts/spot-vms).
+  GKE labels Spot nodes with `cloud.google.com/gke-spot=true` but doesn't always taint them, which is
+  why the values above exclude that label.
+- Queriers and the worker can run on Spot. Pods there get
+  [30 seconds' notice by default](https://docs.cloud.google.com/kubernetes-engine/docs/concepts/spot-vms),
+  shorter than an `api` pod's drain. Keep most `api` pods on standard nodes.
+
+## What fails and what happens
+
+| Failure | What happens | What to do |
+| --- | --- | --- |
+| A zone | Two brokers keep a quorum, `api` pods elsewhere serve, Cloud SQL fails over to its standby | Nothing, if the other zones have capacity and the object store survives losing a zone |
+| The S3-compatible store | Batches stay in the brokers until their upload succeeds, for about an hour of ingest. Old data can't be read | Restore the store. It is a service you operate, so plan its own redundancy and backups |
+| Two brokers, or their disks | Ingest stops. Batches not yet in Parquet are at risk | Bring the pods back with their volumes |
+| Cloud SQL primary | Queries and sign-in fail until failover ends | Nothing. For a bad write, use [point-in-time recovery](/docs/operations/backup-restore/) |
+| An expired or deleted access key | Uploads and reads of old data fail | Put a new key in the Secret and restart `api`, `worker` and `querier` |
+
+## Related
+
+- [Reference architectures](/docs/architectures/): the common layout and the full failure table
+- [Helm chart](/docs/deploy/helm/)
+- [Production checklist](/docs/best-practices/production-checklist/)

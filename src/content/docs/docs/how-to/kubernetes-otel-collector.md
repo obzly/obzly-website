@@ -11,13 +11,14 @@ everything to one Obzly project over OTLP/HTTP, authenticated with an API key:
 - **Node metrics**: CPU, memory, disk, filesystem, network and load for the node itself.
 - **Pod and container metrics**: CPU, memory, network and filesystem from the node's kubelet
   (the same data `kubectl top pod` uses), with the workload (Deployment, StatefulSet, DaemonSet,
-  Job or CronJob) each pod belongs to, and usage as a share of the pod's and container's limits.
+  Job or CronJob) each pod belongs to. Usage as a share of the limits is optional.
 - **Cluster state**: with the cluster agent (on by default), pod phase, container restarts,
   replica counts and node readiness from the Kubernetes API.
 - **App telemetry**: OTLP logs, traces and metrics that apps in the cluster push to the
   collector.
 
-[Infrastructure](/docs/how-to/infrastructure/) builds its inventory and health from this data.
+[Infrastructure](/docs/how-to/infrastructure/) builds its inventory and health from this data. For
+machines outside Kubernetes, see [Linux servers and Docker hosts](/docs/how-to/linux-and-docker-hosts/).
 
 You need a project in Obzly (see [Create your first project](/docs/getting-started/first-project/)),
 `kubectl` access to the cluster, and an Obzly URL the cluster's nodes can reach.
@@ -42,7 +43,8 @@ manifest with a dedicated API key already in it.
    | Only these namespaces | empty (all) | If set, only these namespaces are collected, minus any excluded ones. Node-level metrics are always collected |
    | Exclude pods | empty | Skip logs and metrics from pods whose name matches, in any namespace, for example `noisy-batch-*` |
    | Cluster agent | on | Adds one small Deployment that reads pod phase, restarts, replica counts and node readiness from the Kubernetes API, read-only. Infrastructure uses them for health |
-   | Use host network | off | Runs the collector on each node's network. Needed on EKS Auto Mode, and on any node with an instance-metadata hop limit of 1, to get cloud and host attributes. Node network metrics then report the node's interfaces. Ports 4317 and 4318 must be free on every node |
+   | Limit utilization metrics | off | Adds pod and container CPU and memory as a share of their limits. Needs the `nodes/proxy` permission, which also reaches the kubelet's exec API on every node |
+   | Use host network | off | Runs the collector on each node's network. Needed on EKS Auto Mode, and on any node with an instance-metadata hop limit of 1, to get cloud and host attributes. Node network metrics then report the node's interfaces. Ports 4317, 4318 and 13133 (health check) must be free on every node, and OTLP listens on the node's IP without authentication |
 
 5. Generate the config and save it as `obzly-otel-collector.yaml`.
 
@@ -86,7 +88,8 @@ When Obzly's manifest changes, generate it again from **Data Sources** and re-ap
   container series starts afresh once after you re-apply. Dashboards are unaffected.
 - **Limit-utilization metrics.** `k8s.pod.cpu_limit_utilization`,
   `k8s.pod.memory_limit_utilization` and their `k8s.container.*` equivalents, for pods and
-  containers that have limits.
+  containers that have limits. They are off by default: tick **Limit utilization metrics** to
+  collect them.
 - **The cluster agent**, on by default. Clear **Cluster agent** to leave it out.
 
 If one project receives several clusters, set **Cluster name** on each.
@@ -95,7 +98,7 @@ If one project receives several clusters, set **Cluster name** on each.
 
 The generated file contains a Namespace, a Secret holding the API key, a ConfigMap with the
 collector config, a ServiceAccount with a ClusterRole and binding, a Service on ports 4317 and
-4318, and the DaemonSet itself (image `otel/opentelemetry-collector-contrib:0.161.0`, requesting
+4318, and the DaemonSet itself (image `otel/opentelemetry-collector-contrib:0.166.0`, requesting
 100m CPU and 128Mi memory, limited to 512Mi memory). The DaemonSet mounts `/var/lib/otelcol` from
 the node (created if missing) for file offsets, and an init container (`busybox:1.37.0`) hands it to
 the collector's user.
@@ -110,6 +113,8 @@ full version from Data Sources rather than copying this one:
 
 ```yaml
 extensions:
+  health_check:
+    endpoint: 0.0.0.0:13133
   # Keeps file_log's read offsets on the node.
   file_storage:
     directory: /var/lib/otelcol/file_storage
@@ -154,26 +159,26 @@ receivers:
     endpoint: "https://${env:KUBE_NODE_IP}:10250"
     insecure_skip_verify: true
     metric_groups: [container, pod, node, volume]
-    # Usage as a share of the pod's or container's limit (when it has one).
-    metrics:
-      k8s.pod.cpu_limit_utilization:
-        enabled: true
-      k8s.pod.memory_limit_utilization:
-        enabled: true
-      k8s.container.cpu_limit_utilization:
-        enabled: true
-      k8s.container.memory_limit_utilization:
-        enabled: true
 
 processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_percentage: 80
+    spike_limit_percentage: 25
   batch:
     send_batch_size: 2500
     send_batch_max_size: 2500
+  # Obzly refuses empty messages.
+  filter/blank_lines:
+    error_mode: ignore
+    logs:
+      log_record:
+        - 'log.body == nil or (IsString(log.body) and IsMatch(log.body, "^\\s*$"))'
   # transform/severity: the generated config also fills in a missing log level from
   # JSON level/severity keys, klog prefixes, logfmt level=, [level] brackets or a bare
   # ERROR/WARN token, when the value is a level name. Lines with no level stay info.
   resource_detection:
-    detectors: [env, eks, ec2, system]
+    detectors: [env, eks, ec2, gcp, aks, azure, system]
     timeout: 5s
     override: false
   k8s_attributes:
@@ -203,19 +208,19 @@ exporters:
       X-API-Key: "${env:OBZLY_API_KEY}"
 
 service:
-  extensions: [file_storage]
+  extensions: [health_check, file_storage]
   pipelines:
     logs:
       receivers: [file_log, otlp]
-      processors: [transform/severity, resource_detection, k8s_attributes, batch]
+      processors: [memory_limiter, filter/blank_lines, transform/severity, resource_detection, k8s_attributes, batch]
       exporters: [otlp_http]
     traces:
       receivers: [otlp]
-      processors: [batch]
+      processors: [memory_limiter, batch]
       exporters: [otlp_http]
     metrics:
       receivers: [otlp, host_metrics, kubelet_stats]
-      processors: [resource_detection, k8s_attributes, batch]
+      processors: [memory_limiter, resource_detection, k8s_attributes, batch]
       exporters: [otlp_http]
 ```
 
@@ -228,8 +233,8 @@ A few details worth knowing:
 
 - **Batch size.** `send_batch_max_size: 2500` keeps each export under Obzly's per-request batch
   limit. Obzly rejects an oversized request as a whole, so keep this cap if you edit the config.
-- **Kubelet access.** The ClusterRole grants `get` on `nodes/stats` and `nodes/proxy` for
-  `kubelet_stats`, and `get`/`list`/`watch` on pods, namespaces, nodes, ReplicaSets and Jobs for
+- **Kubelet access.** The ClusterRole grants `get` on `nodes/stats` for `kubelet_stats` (and on
+  `nodes/proxy` only with **Limit utilization metrics**), and `get`/`list`/`watch` on pods, namespaces, nodes, ReplicaSets and Jobs for
   `k8s_attributes` (ReplicaSets resolve `k8s.deployment.name`, Jobs resolve `k8s.cronjob.name`). The kubelet is
   reached by the node's IP because node names don't always resolve in DNS, and its certificate
   is self-signed on most clusters, hence `insecure_skip_verify`.
@@ -257,7 +262,8 @@ OTEL_EXPORTER_OTLP_ENDPOINT=http://obzly-otel-collector.obzly-otel.svc.cluster.l
 ```
 
 Replace `obzly-otel` with your namespace if you changed it. Logs pushed this way keep the
-service name and attributes the SDK sets.
+service name and attributes the SDK sets. [Instrument your app](/docs/how-to/instrument-your-app/) has
+the SDK setup for each language.
 
 ## Zero-code traces with OBI
 

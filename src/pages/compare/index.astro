@@ -1,6 +1,6 @@
 ---
 import Marketing from '../../layouts/Marketing.astro';
-import { CHECKED, MOVE, ROWS, TOOLS } from '../../data/compare/hub';
+import { CHECKED, CHECKED_LATEST, MOVE, ROWS, TOOLS } from '../../data/compare/hub';
 import { PAGES } from '../../data/compare/index';
 import { STATE_LABEL, type State } from '../../data/compare/types';
 import { breadcrumbs } from '../../seo/site';
@@ -11,7 +11,7 @@ const ISSUES = 'https://github.com/obzly/obzly-website/issues';
 
 <Marketing
 	title="Compare Obzly with Datadog, Grafana, Elastic and others"
-	description={`How Obzly compares with Grafana LGTM, Elastic, OpenObserve, SigNoz, Datadog and Splunk. Facts from each vendor's own docs, checked ${CHECKED}.`}
+	description={`How Obzly compares with Grafana LGTM, Elastic, OpenObserve, SigNoz, Datadog, Splunk, New Relic, Dynatrace and ClickStack. Facts from each vendor's own docs.`}
 	current="compare"
 	structuredData={[breadcrumbs([{ name: 'Obzly', path: '/' }, { name: 'Compare' }])]}
 >
@@ -20,7 +20,7 @@ const ISSUES = 'https://github.com/obzly/obzly-website/issues';
 			<div class="eyebrow">Compare</div>
 			<h1>How Obzly compares</h1>
 			<p class="lede">
-				Facts from each vendor's own docs and pricing pages, checked on {CHECKED}. Where another tool is ahead, the table says
+				Facts from each vendor's own docs and pricing pages, checked between {CHECKED} and {CHECKED_LATEST}. Where another tool is ahead, the table says
 				so.
 			</p>
 			<div class="legend" aria-label="Legend">

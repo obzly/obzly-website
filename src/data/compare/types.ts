@@ -31,6 +31,10 @@ export interface ToolPage {
 	name: string;
 	/** Page title for search results; defaults to "<name> alternative: Obzly vs <name>". */
 	searchTitle?: string;
+	/** When this page's sources were read, e.g. "22 December 2026"; defaults to CHECKED in hub.ts. */
+	checked?: string;
+	/** Meta description, 110 to 160 characters, naming the real difference; defaults to a generic sentence. */
+	description?: string;
 	/** One-line description for the hub card. */
 	tagline: string;
 	/** Page lede: what the tool is and how Obzly relates to it. */
@@ -57,5 +61,7 @@ export interface ToolPage {
 	/** Optional "Use both" section. */
 	both?: { intro: string; items: { title: string; text: string }[] };
 	move: { lead: string; text: string; link?: { label: string; href: string } }[];
+	/** 3 or 4 questions, each answered with facts already on the page. */
+	faq?: { q: string; a: string }[];
 	sources: { url: string; label: string; what: string }[];
 }

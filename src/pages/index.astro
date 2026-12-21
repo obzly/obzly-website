@@ -1,255 +1,290 @@
 ---
+import { Image } from 'astro:assets';
 import Marketing from '../layouts/Marketing.astro';
-import LiveTail from '../components/LiveTail.astro';
-import HowItWorks from '../components/diagrams/HowItWorks.astro';
-import { organization, softwareApplication, website } from '../seo/site';
+import Faq from '../components/Faq.astro';
+import SitesMap from '../components/home/SitesMap.astro';
+import Tour from '../components/home/Tour.astro';
+import CostCards from '../components/home/CostCards.astro';
+import { PAGES } from '../data/compare/index';
+import logs from '../assets/shots/logs.webp';
+import trace from '../assets/shots/trace.webp';
+import alert from '../assets/shots/alert.webp';
+import serviceMap from '../assets/shots/service-map.webp';
+import needs from '../assets/shots/needs-attention.webp';
+import { faqPage, organization, softwareApplication, website, type Qa } from '../seo/site';
+import '../styles/home.css';
 
+const GITHUB = 'https://github.com/obzly/obzly';
 const description =
-	'Open-source, self-hosted observability: logs, traces, metrics, synthetic monitoring and infrastructure inventory. OTLP in, Parquet on S3. Apache 2.0.';
+	'Open-source observability you run in your own cloud: logs, traces, metrics, synthetics, cloud cost and posture. SSO, SCIM and audit log included.';
+
+const standards = ['OpenTelemetry', 'PromQL', 'Apache Parquet', 'Kubernetes', 'OIDC and SCIM', 'Model Context Protocol'];
+
+const controls = [
+	{ t: 'Single sign-on', p: 'Any OIDC provider, including Entra ID, Google Workspace and Cognito. Groups map to roles.' },
+	{ t: 'SCIM 2.0', p: 'Users and groups from Okta or Entra ID. Deprovisioning deactivates the account.' },
+	{ t: 'Enforced MFA', p: 'TOTP for every account, or trust the MFA your identity provider already ran.' },
+	{ t: 'Roles and API key scopes', p: 'Access per organization, project and Site, with keys limited to what they need.' },
+	{ t: 'Audit log', p: 'Who changed what and when, with CSV export and a retention period you set.' },
+	{ t: 'Signed releases', p: 'Images and installers signed with Sigstore, with SBOMs and build provenance.' },
+];
+
+// One line per tool. A tool with a comparison page but no line here falls back to its tagline.
+const versus: Record<string, string> = {
+	datadog: 'No per-host or per-GB bill, and telemetry stays with you',
+	splunk: 'Open source, with OTLP for all three signals',
+	grafana: 'One image to run in place of four systems',
+	elastic: 'Object storage first, with SSO and audit log included',
+	signoz: 'SSO, SCIM and audit log without a paid edition',
+	openobserve: 'Apache 2.0, with no separate enterprise build',
+	'new-relic': 'No per-user or per-GB bill, and PromQL runs natively',
+	dynatrace: 'Apache 2.0, with storage in your own bucket',
+	clickstack: 'SSO and roles included, with no ClickHouse to run',
+};
+const order = ['datadog', 'splunk', 'dynatrace', 'new-relic', 'grafana', 'elastic', 'signoz', 'clickstack', 'openobserve'];
+const compared = order.flatMap((slug) => PAGES.filter((p) => p.slug === slug));
+
+const paths = [
+	{
+		t: 'Evaluate',
+		p: 'Prove it in an afternoon',
+		links: [
+			['Quick install on one host', '/docs/getting-started/quick-install/'],
+			['Send your first logs', '/docs/getting-started/send-first-logs/'],
+			['Collect from Kubernetes', '/docs/how-to/kubernetes-otel-collector/'],
+			['Migrate from Datadog', '/docs/migrate/datadog/'],
+		],
+	},
+	{
+		t: 'Deploy',
+		p: 'Production in your cloud',
+		links: [
+			['Reference architectures', '/docs/architectures/'],
+			['Sizing for your volume', '/docs/getting-started/requirements/#sizing-for-your-volume'],
+			['Production checklist', '/docs/best-practices/production-checklist/'],
+			['SSO, SCIM and MFA', '/docs/how-to/sso-scim/'],
+		],
+	},
+	{
+		t: 'Operate',
+		p: 'Run it well',
+		links: [
+			['Retention and sampling', '/docs/best-practices/retention-and-sampling/'],
+			['Alert design', '/docs/best-practices/alert-design/'],
+			['Upgrade', '/docs/operations/upgrade/'],
+			['Disaster recovery', '/docs/operations/disaster-recovery/'],
+		],
+	},
+];
+
+const faq: Qa[] = [
+	{
+		q: 'What is self-hosted observability?',
+		a: 'You run the platform that collects and stores your logs, traces and metrics, in your own cloud account or data centre. Your telemetry does not go to a vendor.',
+	},
+	{
+		q: 'Is Obzly an open-source Datadog alternative?',
+		a: 'Yes, for logs, traces, metrics, synthetics, infrastructure and cloud cost. It does not have real user monitoring or continuous profiling.',
+		link: { label: 'Obzly vs Datadog', href: '/compare/datadog/' },
+	},
+	{
+		q: 'What does Obzly cost to run?',
+		a: 'There is no license fee. You pay for the machines, database and object storage you run it on. The cost guides price three sizes on AWS, Azure and Google Cloud.',
+		link: { label: 'Cost to run', href: '/docs/cost/' },
+	},
+	{
+		q: 'Can we keep Grafana and our OpenTelemetry Collectors?',
+		a: 'Yes. Collectors send OTLP to Obzly, and Grafana can query it through the PromQL-compatible API.',
+		link: { label: 'Grafana and PromQL', href: '/docs/how-to/grafana-promql/' },
+	},
+	{
+		q: 'Which identity providers work with Obzly?',
+		a: 'Any OpenID Connect provider, with SCIM 2.0 provisioning from Okta or Microsoft Entra ID. SAML is not supported.',
+		link: { label: 'SSO and SCIM', href: '/docs/how-to/sso-scim/' },
+	},
+	{
+		q: 'Is there a paid edition or a hosted version?',
+		a: 'No. Every feature ships in one Apache 2.0 image, and you run it yourself. There is no managed service.',
+	},
+];
 ---
 
 <Marketing
-	title="Obzly: open-source, self-hosted observability"
+	title="Obzly: open-source, self-hosted observability platform"
 	description={description}
-	structuredData={[organization, website, softwareApplication(description)]}
+	structuredData={[organization, website, softwareApplication(description), faqPage(faq)]}
 >
-	<div class="hero">
+	<section class="h-hero">
 		<div class="wrap">
-			<div>
-				<div class="eyebrow" style="color:var(--amber-hero)">Open source · Apache 2.0</div>
-				<h1 style="margin-top:14px">Self-hosted observability, from one container to an <em>enterprise cluster</em></h1>
-				<p class="lede">Logs, traces and metrics in one place you run yourself. Point any OpenTelemetry exporter at it. Data lands as compressed Parquet in your own bucket.</p>
-				<div class="proto" aria-label="Protocols">
-					<span class="chip"><b>OTLP</b> in</span>
-					<span class="chip"><b>Parquet</b> on S3</span>
-					<span class="chip">gRPC <b>:4317</b></span>
-					<span class="chip">HTTP <b>:4005</b></span>
-					<span class="chip">PromQL · Jaeger · MCP</span>
-				</div>
+			<h1>See everything. <span>Send it to no one.</span></h1>
+			<div class="h-lead">
+				<p>Obzly is the open-source observability platform enterprises run in their own cloud. Logs, traces, metrics, uptime, cost and security posture, stored in your bucket and governed by your identity provider.</p>
 				<div class="cta">
 					<a class="btn btn-primary" href="/docs/getting-started/quick-install/">Get started</a>
-					<a class="btn btn-ghost" href="https://demo.obzly.com">Try the live demo</a>
-					<a class="btn btn-ghost" href="https://github.com/obzly/obzly">
-						<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.53-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.56-.29-5.25-1.28-5.25-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.7 5.38-5.27 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/></svg>
-						Star on GitHub
-					</a>
+					<a class="btn btn-ghost" href="https://demo.obzly.com">Explore the live demo</a>
 				</div>
 			</div>
-			<LiveTail />
+			<div class="h-stage">
+				<svg class="h-eye" aria-hidden="true" viewBox="0 0 1440 760" preserveAspectRatio="xMidYMid slice">
+					{[0, 1, 2, 3, 4].map((i) => (
+						<path d={`M${-60 - i * 40},380 C${260 - i * 30},${60 - i * 46} ${1180 + i * 30},${60 - i * 46} ${1500 + i * 40},380 C${1180 + i * 30},${700 + i * 46} ${260 - i * 30},${700 + i * 46} ${-60 - i * 40},380 Z`} opacity={(1 - i * 0.17).toFixed(2)} />
+					))}
+				</svg>
+				<div class="h-shot"><Image src={logs} alt="Obzly Logs: search bar, volume chart by level and matching log lines" widths={[640, 960, 1400, 1900]} sizes="(min-width: 1240px) 1200px, 94vw" loading="eager" fetchpriority="high" /></div>
+				<div class="h-inset"><Image src={trace} alt="A failing checkout trace, with the slow payment span marked as an error" widths={[420, 720, 1040]} sizes="(min-width: 1240px) 504px, 42vw" loading="eager" /></div>
+			</div>
 		</div>
+	</section>
+
+	<div class="h-standards">
+		<div class="wrap"><span>Built on open standards</span>{standards.map((s) => <b>{s}</b>)}</div>
 	</div>
 
-	<section>
+	<section class="h-sec" id="platform">
 		<div class="wrap">
-			<div class="section-head">
-				<div class="eyebrow">/v1/logs · /v1/traces · /v1/metrics</div>
-				<h2>Three signals, one project, one API key</h2>
-				<p class="lede">Every signal arrives over OTLP and is stored the same way, so a log links to its trace and a dashboard can mix all three.</p>
+			<div class="h-head">
+				<h2>One platform. <span>Every question about production.</span></h2>
+				<p>Pick a view. These are real screens from the live demo, on sample data. <a href="/features/">See every feature</a></p>
 			</div>
-			<div class="pillars">
-				<article class="pillar">
-					<div class="sig"><h3>Logs</h3>
-						<svg viewBox="0 0 120 36" aria-hidden="true"><g fill="var(--line)"><rect x="0" y="4" width="70" height="4" rx="2"/><rect x="0" y="16" width="100" height="4" rx="2"/><rect x="0" y="28" width="56" height="4" rx="2"/></g><rect x="74" y="4" width="22" height="4" rx="2" fill="var(--amber)"/></svg></div>
-					<ul>
-						<li>Full-text and field search, query builder or SQL</li>
-						<li>Live tail, log patterns and anomalies</li>
-						<li>Logs around any result, and a link to its trace</li>
-					</ul>
-					<a class="more" href="/features/#logs">Logs in detail →</a>
-				</article>
-				<article class="pillar">
-					<div class="sig"><h3>Traces</h3>
-						<svg viewBox="0 0 120 36" aria-hidden="true"><rect x="0" y="3" width="118" height="6" rx="2" fill="var(--accent)"/><rect x="14" y="15" width="60" height="6" rx="2" fill="var(--line)"/><rect x="40" y="27" width="70" height="6" rx="2" fill="var(--amber)"/></svg></div>
-					<ul>
-						<li>OTLP trace ingestion and a trace explorer</li>
-						<li>Service map from real calls</li>
-						<li>Jaeger-compatible query API for existing clients</li>
-					</ul>
-					<a class="more" href="/features/#traces">Traces in detail →</a>
-				</article>
-				<article class="pillar">
-					<div class="sig"><h3>Metrics</h3>
-						<svg viewBox="0 0 120 36" aria-hidden="true"><polyline points="0,30 15,24 30,26 45,14 60,18 75,8 90,12 105,4 120,9" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round"/></svg></div>
-					<ul>
-						<li>OTLP and Prometheus remote-write ingestion</li>
-						<li>PromQL-compatible API for Grafana</li>
-						<li>5-minute and 1-hour rollups that outlive raw samples</li>
-					</ul>
-					<a class="more" href="/features/#metrics">Metrics in detail →</a>
-				</article>
-			</div>
+			<Tour />
 		</div>
 	</section>
 
-	<section style="padding-top:0">
+	<section class="h-sec h-dark">
 		<div class="wrap">
-			<div class="section-head">
-				<div class="eyebrow">New in v1.1 and v1.2</div>
-				<h2>Beyond the three signals</h2>
-				<p class="lede">Check your endpoints from where your users are, see every host, pod and cloud resource with its health, and know what your cloud costs and how well it is secured.</p>
+			<div class="h-head">
+				<h2>From alert to cause <span>without changing tools.</span></h2>
+				<p>Signals share one store, so each step links to the next with the same project, time range and access rules.</p>
 			</div>
-			<div class="beyond">
-				<article class="pillar">
-					<h3>Synthetic monitoring</h3>
-					<div class="mini" aria-label="Example monitors list">
-						<div class="folder">Payments/EU</div>
-						<div class="row"><span class="dot up"></span><span class="nm">api-gateway</span><span class="v">99.98% · 182 ms</span></div>
-						<div class="row"><span class="dot imp"></span><span class="nm">quotes-api</span><span class="v">impacted</span></div>
-						<div class="folder">Storefront</div>
-						<div class="row"><span class="dot warn"></span><span class="nm">shop.harborline.example</span><span class="v">cert 12 d</span></div>
+			<div class="bento">
+				<article class="b-alert">
+					<div class="b-img pad"><Image src={alert} alt="A pending alert: Postgres connections near max" widths={[340, 680]} sizes="340px" loading="lazy" /></div>
+					<div class="b-txt"><h3>The alert says what and where</h3><p>Rules over PromQL, log searches or trace latency, about 15 seconds from rule to notification.</p><a href="/docs/how-to/alerts/">Alerting</a></div>
+				</article>
+				<article class="b-trace">
+					<div class="b-img"><Image src={trace} alt="Trace waterfall for a failing checkout request" widths={[640, 1040, 1400]} sizes="(min-width: 960px) 760px, 94vw" loading="lazy" /></div>
+					<div class="b-txt"><h3>The trace shows which call failed</h3><p>Follow one request across services, then open the log lines each span wrote.</p><a href="/docs/how-to/traces/">Tracing</a></div>
+				</article>
+				<article class="b-third">
+					<div class="b-img mid"><Image src={serviceMap} alt="Service map of eleven services with latency on each call" widths={[420, 840]} sizes="(min-width: 960px) 390px, 94vw" loading="lazy" /></div>
+					<div class="b-txt"><h3>The map shows who else is affected</h3><p>Drawn from real calls, colored by latency or errors.</p><a href="/features/#traces">Service map</a></div>
+				</article>
+				<article class="b-third">
+					<div class="b-img"><Image src={needs} alt="Pods that need attention, each with its reason" widths={[420, 840]} sizes="(min-width: 960px) 390px, 94vw" loading="lazy" /></div>
+					<div class="b-txt"><h3>Inventory explains the health</h3><p>Every host, pod and cloud resource, with the reason it needs a look.</p><a href="/docs/how-to/infrastructure/">Infrastructure</a></div>
+				</article>
+				<article class="b-third b-mcp">
+					<div class="b-chat" role="img" aria-label="Example: an assistant asked why checkout slowed down uses search_logs, service_errors, get_trace and incident_impact, and answers that payment calls are timing out after 5 seconds.">
+						<div class="ask">Why did checkout slow down after 09:00?</div>
+						<div class="use">search_logs · service_errors<br />get_trace · incident_impact</div>
+						<div class="ans">Payment calls are timing out after 5 seconds. Checkout and storefront are waiting on them.</div>
 					</div>
-					<ul>
-						<li>HTTP with assertions, TLS, TCP, DNS and ICMP</li>
-						<li>Dependencies: one outage, one page</li>
-						<li>Probe groups that fail over within a minute</li>
-					</ul>
-					<a class="more" href="/features/#synthetics">Synthetics in detail →</a>
+					<div class="b-txt"><h3>Your AI assistant can ask too</h3><p>The built-in MCP server gives Claude and Cursor your own access, and nothing more. Write tools are off by default.</p><a href="/docs/how-to/mcp/">MCP server</a></div>
 				</article>
-				<article class="pillar">
-					<h3>Infrastructure inventory</h3>
-					<div class="mini" aria-label="Example asset tree">
-						<div class="row"><span class="dot warn"></span><span class="nm">harbor-prod-1</span><span class="v">cluster</span></div>
-						<div class="row ind1"><span class="dot up"></span><span class="nm">shop</span><span class="v">namespace</span></div>
-						<div class="row ind2"><span class="dot warn"></span><span class="nm">cart</span><span class="v">2/3 ready</span></div>
-						<div class="row ind3"><span class="dot down"></span><span class="nm">cart-5d8f-q2x7r</span><span class="v">CrashLoop</span></div>
+			</div>
+		</div>
+	</section>
+
+	<section class="h-sec" id="architecture">
+		<div class="wrap">
+			<div class="h-head">
+				<h2>Govern centrally. <span>Keep data where it belongs.</span></h2>
+				<p>Run a Site in each region or business unit. One control plane signs people in and sets policy. Telemetry stays in each Site. <a href="/docs/architectures/">Reference architectures for EKS, AKS and GKE</a></p>
+			</div>
+			<div class="h-map" tabindex="0" role="region" aria-label="Multi-site diagram"><SitesMap /></div>
+			<div class="h-proof">
+				<p><b>No silent loss.</b> A batch is acknowledged only after the buffer has stored it.</p>
+				<p><b>No lock-in.</b> Data is standard Parquet in a bucket you own.</p>
+				<p><b>No new stack to learn.</b> One image, Postgres and Valkey.</p>
+			</div>
+		</div>
+	</section>
+
+	<section class="h-sec" id="cost">
+		<div class="wrap">
+			<div class="h-head">
+				<h2>Pay for infrastructure. <span>Not for looking at it.</span></h2>
+				<p>Obzly has no license, seats or ingest pricing. Your bill is the compute and storage you choose, at your own cloud discount.</p>
+			</div>
+			<div class="table-wrap">
+				<table class="meter">
+					<thead><tr><th scope="col">What grows</th><th scope="col">Per-host and per-GB pricing</th><th scope="col">Obzly</th></tr></thead>
+					<tbody>
+						<tr><th scope="row">More hosts</th><td>Charged per host</td><td>Not metered</td></tr>
+						<tr><th scope="row">More logs</th><td>Charged per GB, then again to index</td><td>Compute and object storage</td></tr>
+						<tr><th scope="row">More people</th><td>Charged per seat on some tools</td><td>Not metered</td></tr>
+						<tr><th scope="row">SSO, SCIM and audit log</th><td>A paid plan on several tools</td><td>Included</td></tr>
+					</tbody>
+				</table>
+			</div>
+			<p class="fine">Each vendor's current pricing, with sources, is on its <a href="/compare/">comparison page</a>.</p>
+			<CostCards />
+		</div>
+	</section>
+
+	<section class="h-sec h-dark" id="security">
+		<div class="wrap">
+			<div class="h-head">
+				<h2>Ready for the <span>security review.</span></h2>
+				<p>Every control ships in the same Apache 2.0 image. Your team can read the code behind each one.</p>
+			</div>
+			<div class="h-ctl">{controls.map((c) => <div><h3>{c.t}</h3><p>{c.p}</p></div>)}</div>
+			<p class="h-more"><a href="/enterprise/">Read the security and governance overview</a></p>
+		</div>
+	</section>
+
+	<section class="h-sec" id="compare">
+		<div class="wrap h-vs">
+			<div>
+				<h2 class="two">Comparing tools? <span>Start with the honest version.</span></h2>
+				<p class="h-sub">Every page is sourced and dated, with a feature table and a migration path.</p>
+				<div class="h-other">
+					<h3>When another tool fits better</h3>
+					<ul>
+						<li>You want a vendor to run it for you.</li>
+						<li>You need real user monitoring or continuous profiling today.</li>
+						<li>Your identity provider only speaks SAML.</li>
+					</ul>
+				</div>
+			</div>
+			<div class="h-vslist">
+				{compared.map((p) => <a href={`/compare/${p.slug}/`}><b>vs {p.name}</b><span>{versus[p.slug] ?? p.tagline}</span></a>)}
+			</div>
+		</div>
+	</section>
+
+	<section class="h-sec" id="docs">
+		<div class="wrap">
+			<div class="h-head">
+				<h2>Documentation that <span>gets you to production.</span></h2>
+				<p>Task-first guides, best practices and runbooks, in the order you need them. <a href="/docs/">All documentation</a></p>
+			</div>
+			<div class="h-paths">
+				{paths.map((x) => (
+					<div>
+						<h3>{x.t}</h3>
+						<p>{x.p}</p>
+						{x.links.map(([label, href]) => <a href={href}>{label}</a>)}
 					</div>
-					<ul>
-						<li>Clusters to containers, hosts, services and cloud resources</li>
-						<li>Health with the reason, and a change feed</li>
-						<li>Nothing to install: built from your data</li>
-					</ul>
-					<a class="more" href="/features/#infrastructure">Infrastructure in detail →</a>
-				</article>
-				<article class="pillar">
-					<h3>Cloud cost &amp; posture</h3>
-					<div class="mini" aria-label="Example cost and posture summary">
-						<div class="row"><span class="dot up"></span><span class="nm">AWS · 111122223333 · month to date</span><span class="v">$9,420</span></div>
-						<div class="row"><span class="dot warn"></span><span class="nm">Posture · AWS FSBP</span><span class="v">86% · 3 high</span></div>
-						<div class="row"><span class="dot unk"></span><span class="nm">Rightsize orders-db</span><span class="v">−$310/mo</span></div>
-					</div>
-					<ul>
-						<li>Cost explorer, budgets and anomalies</li>
-						<li>Security Hub, Defender or Obzly's own checks</li>
-						<li>Rightsizing and a commitment planner</li>
-					</ul>
-					<a class="more" href="/features/#cloud">Cost and posture in detail →</a>
-				</article>
+				))}
 			</div>
 		</div>
 	</section>
 
-	<section style="padding-top:0">
-		<div class="wrap">
-			<div class="section-head">
-				<div class="eyebrow">How it works</div>
-				<h2>OTLP in, Parquet on S3</h2>
-				<p class="lede">A batch is acknowledged only once the JetStream buffer has stored it. Workers write ZSTD Parquet to object storage, and queriers read it back with a warm cache.</p>
-			</div>
-			<HowItWorks />
+	<section class="h-sec">
+		<div class="wrap h-faq">
+			<h2 class="two">Common <span>questions</span></h2>
+			<Faq items={faq} open={2} />
 		</div>
 	</section>
 
-	<section style="padding-top:0">
+	<section class="h-end">
 		<div class="wrap">
-			<div class="section-head">
-				<div class="eyebrow">What's included</div>
-				<h2>Everything a platform team asks for in the first month</h2>
+			<div class="h-cta">
+				<div><h2>Run a proof of concept in your own account.</h2><p>One Linux host with 2 cores and 4 GB is enough to start.</p></div>
+				<div class="cta"><a class="btn dark" href="/docs/getting-started/quick-install/">Get started</a><a class="btn line" href={GITHUB}>View source</a></div>
 			</div>
-			<div class="grid">
-				<div class="cell"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20h18"/><path d="M6 16v-3M10 16V8M14 16v-5M18 16V5"/><path d="M17 3l2 2 2-2" /></svg><span class="tag">logs</span><h3>Patterns and anomalies</h3><p>New, spiking and dropping patterns compared with an earlier period, with alerts on new error patterns.</p></div>
-				<div class="cell"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16M4 9h10"/><rect x="3" y="11.5" width="18" height="3.5" rx="1"/><path d="M4 18h12M4 21h8"/></svg><span class="tag">logs</span><h3>Log context</h3><p>See the logs around any result from the same source, to find what led up to an error.</p></div>
-				<div class="cell"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h8M3 9h6"/><path d="M11 7h3l2 3"/><rect x="9" y="12" width="12" height="3" rx="1"/><rect x="12" y="17" width="7" height="3" rx="1"/></svg><span class="tag">logs → traces</span><h3>Log to trace</h3><p>Jump from a log line to its trace. Kubernetes rollout markers show on the histogram.</p></div>
-				<div class="cell"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><path d="M17 13v8M13 17h8"/></svg><span class="tag">dashboards</span><h3>Grafana import</h3><p>Build dashboards, or bring over a Grafana or OpenObserve dashboard's panels and layout.</p></div>
-				<div class="cell"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9.5 16.5h-19z"/><path d="M12 10v4M12 17.2v.3"/></svg><span class="tag">incidents</span><h3>Incidents</h3><p>Error logs, failed spans and their shared traces grouped into incident sessions.</p></div>
-				<div class="cell"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 21h4"/></svg><span class="tag">alerting</span><h3>Alerts in ~15 s</h3><p>Rules over PromQL, log searches or trace latency, with a severity, sent to webhooks, Slack, PagerDuty or email.</p></div>
-				<div class="cell"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2 2.2.8-2.2.8L19 21l-.8-2.2-2.2-.8 2.2-.8z"/></svg><span class="tag">ai</span><h3>AI observability</h3><p>Claude Code usage per project: cost, tokens, cache use and sessions.</p></div>
-				<div class="cell"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3v5M15 3v5"/><path d="M6 8h12v3a6 6 0 0 1-12 0z"/><path d="M12 17v4"/></svg><span class="tag">/mcp</span><h3>MCP server</h3><p>Claude and Cursor search logs, inspect traces and run PromQL with your own access. Write tools are opt-in.</p></div>
-				<div class="cell"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5.5" rx="8" ry="2.5"/><path d="M4 5.5v6c0 1.4 3.6 2.5 8 2.5s8-1.1 8-2.5v-6"/><path d="M4 11.5v6c0 1.4 3.6 2.5 8 2.5s8-1.1 8-2.5v-6"/></svg><span class="tag">35+ sources</span><h3>Generated configs</h3><p>Pick Nginx, Postgres, Kafka, Kubernetes and more; get a ready-to-run Collector config.</p></div>
-				<div class="cell"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2"/><path d="M9 2h6"/></svg><span class="tag">lifecycle</span><h3>Retention and sampling</h3><p>Retention per project and signal, tail sampling that keeps whole traces, log head sampling.</p></div>
-				<div class="cell"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="12" r="4"/><path d="M12 12h9M18 12v3M21 12v2"/></svg><span class="tag">governance</span><h3>Audit log and API keys</h3><p>Who changed what and when. Keys show last use, and unused keys are easy to clean up.</p></div>
-				<div class="cell"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2h8.5A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/><path d="M12 11v4M10 13h4" /></svg><span class="tag">synthetics</span><h3>Folders and dependencies</h3><p>Group monitors in folders. A child of a down parent shows Impacted and stays quiet.</p></div>
-				<div class="cell"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="2.5"/><circle cx="12" cy="12" r="2.5"/><circle cx="19" cy="12" r="2.5"/><path d="M5 5.5a9 9 0 0 1 14 0M5 18.5a9 9 0 0 0 14 0"/></svg><span class="tag">probe groups</span><h3>Probes that fail over</h3><p>Run several probes per location. If one stops, the others take its monitors within a minute.</p></div>
-				<div class="cell"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18h10a4 4 0 0 0 .5-8 6 6 0 0 0-11.4-1.5A4.5 4.5 0 0 0 7 18z"/></svg><span class="tag">inventory</span><h3>Cloud resources</h3><p>Load balancers, databases, buckets and functions from AWS and Azure join your hosts and clusters.</p></div>
-				<div class="cell"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="2.5"/><circle cx="19" cy="5" r="2.5"/><circle cx="19" cy="12" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M7.5 12h9M7 10.8l9.6-4.6M7 13.2l9.6 4.6"/></svg><span class="tag">notifications</span><h3>Shared channels and templates</h3><p>Channels defined once for every project, with message templates you can edit, and incident notifications.</p></div>
-				<div class="cell"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12h4l2-5 4 10 2-5h8"/></svg><span class="tag">self-monitoring</span><h3>Watch Obzly itself</h3><p>Prometheus metrics on every role, a ready Grafana dashboard and SLO alert rules.</p></div>
-				<div class="cell"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17a8 8 0 1 1 16 0"/><path d="M12 17l4-5"/><path d="M4 21h16"/></svg><span class="tag">projects</span><h3>Project overview</h3><p>Log volume, error rate, p95, incidents, budgets, synthetics and infrastructure on one landing page.</p></div>
-				<div class="cell"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg><span class="tag">logs</span><h3>Web analytics</h3><p>Visitors, URLs, 404s, referrers, browsers and countries from the access logs you already send.</p></div>
-				<div class="cell"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15 9.5c-.5-1-1.6-1.5-3-1.5-1.7 0-3 .8-3 2s1.3 1.7 3 2 3 .8 3 2-1.3 2-3 2c-1.4 0-2.5-.5-3-1.5M12 6v2M12 16v2"/></svg><span class="tag">cloud</span><h3>Cost and posture</h3><p>Cloud cost with budgets and anomalies, security findings with fix steps, and recommendations for both.</p></div>
-				<div class="cell"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18"/><path d="M12 7h5M12 11h7M12 15h6"/></svg><span class="tag">ui</span><h3>Themes</h3><p>Six themes, a System mode and colour-blind safe chart colours, saved to your profile.</p></div>
-			</div>
-		</div>
-	</section>
-
-	<section class="shapes">
-		<div class="wrap">
-			<div class="section-head">
-				<div class="eyebrow">SERVICE_MODE=all → api · worker · broker · querier</div>
-				<h2>From one container to a cluster</h2>
-				<p class="lede">Start small. The same image grows into a highly available deployment when your volume does.</p>
-			</div>
-			<div class="steps">
-				<div class="step">
-					<div class="n"><b>1</b>Install script</div>
-					<h3>One Linux host</h3>
-					<p>Installs Docker if needed, starts Obzly with Postgres and Valkey, and restarts on reboot. About two minutes.</p>
-					<a href="/docs/getting-started/quick-install/">Quick install →</a>
-				</div>
-				<div class="step">
-					<div class="n"><b>2</b>Docker Compose</div>
-					<h3>Your own compose file</h3>
-					<p>Copy the example compose and <code>.env</code>, set a Postgres password, run <code>docker compose up -d</code>.</p>
-					<a href="/docs/getting-started/docker-compose/">Docker Compose →</a>
-				</div>
-				<div class="step">
-					<div class="n"><b>3</b>Helm, mode: ha</div>
-					<h3>A highly available Site</h3>
-					<p>Three brokers, plus api, worker and querier replicas on Kubernetes, with Parquet in your bucket.</p>
-					<a href="/docs/deploy/helm/">Helm chart →</a>
-				</div>
-				<div class="step">
-					<div class="n"><b>4</b>Control plane</div>
-					<h3>Many Sites, one login</h3>
-					<p>One control plane in front of regions, environments or business units. Data stays in each Site.</p>
-					<a href="/docs/deploy/multi-site/">Control plane &amp; Sites →</a>
-				</div>
-			</div>
-		</div>
-	</section>
-
-	<section class="enterprise">
-		<div class="wrap">
-			<div class="section-head">
-				<div class="eyebrow">Enterprise, included</div>
-				<h2>Built for the security review and the 3 a.m. page</h2>
-				<p class="lede">No paid tier holds these back. They ship in the same Apache 2.0 image.</p>
-			</div>
-			<div class="ent-grid">
-				<div><h3>SSO with any OIDC provider</h3><p>Entra ID, Google Workspace, Cognito and others. IdP groups map to project and Site roles.</p></div>
-				<div><h3>SCIM 2.0 provisioning</h3><p>Users and groups from Okta or Entra ID into organizations and teams. Deprovisioning deactivates.</p></div>
-				<div><h3>TOTP MFA</h3><p>Required for every account, with per-connector trust for your SSO provider's MFA. Every reset lands in the audit log.</p></div>
-				<div><h3>Multi-site control plane</h3><p>Central identities and per-Site access grants. A Site's query API never faces the internet.</p></div>
-				<div><h3>Disaster recovery</h3><p>Backup, restore, DR and upgrade runbooks, a measured restore drill and <code style="background:transparent;border-color:var(--hero-line);color:var(--hero-fg)">obzly reconcile</code>.</p></div>
-				<div><h3>Quotas and plans</h3><p>Ingest rate, storage, retention and project limits per organization, enforced on every Site.</p></div>
-			</div>
-			<p style="margin-top:32px"><a class="more" href="/features/#enterprise">All enterprise features →</a></p>
-		</div>
-	</section>
-
-	<section>
-		<div class="wrap">
-			<div class="license">
-				<div style="display:grid;gap:8px">
-					<div class="eyebrow">License</div>
-					<h2>Apache 2.0. Read every line.</h2>
-					<p class="lede">Your data stays on your infrastructure, and you or your security team can audit all of the code.</p>
-					<p class="fine" style="margin-top:0">Free, with every feature. If it helps you, <a href="/donate/">give to a charity you choose</a>.</p>
-				</div>
-				<div class="cta">
-					<a class="btn btn-primary" href="/docs/getting-started/quick-install/">Install Obzly</a>
-					<a class="btn btn-outline" href="https://demo.obzly.com">Try the live demo</a>
-					<a class="btn btn-outline" href="https://github.com/obzly/obzly">View source</a>
-				</div>
-			</div>
+			<p class="h-badge"><a href="https://www.opensourcealternatives.to"><img src="https://www.opensourcealternatives.to/badge-osa.svg" alt="As seen on Open Source Alternatives" width="378" height="28" loading="lazy" /></a></p>
 		</div>
 	</section>
 </Marketing>

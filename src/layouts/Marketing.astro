@@ -1,5 +1,5 @@
 ---
-// Shell for the marketing pages (/, /features/, /architecture/, /compare/, /community/, /donate/): brand header and footer,
+// Shell for the marketing pages (/, /features/, /enterprise/, /architecture/, /compare/, /community/, /donate/): brand header and footer,
 // the shared SVG logo and arrowheads, and a theme toggle that shares Starlight's setting.
 import '@fontsource-variable/jost';
 import '@fontsource-variable/jetbrains-mono';
@@ -10,13 +10,69 @@ import { OG_HEIGHT, OG_WIDTH, jsonLd, ogImageUrl } from '../seo/site';
 interface Props {
 	title: string;
 	description: string;
-	current?: 'features' | 'architecture' | 'compare' | 'community' | 'donate';
+	current?: 'features' | 'enterprise' | 'architecture' | 'compare' | 'community' | 'donate';
 	/** schema.org nodes for this page (src/seo/site.ts), written as one JSON-LD script. */
 	structuredData?: object[];
 }
 
 const { title, description, current, structuredData } = Astro.props;
 const GITHUB = 'https://github.com/obzly/obzly';
+const NAV = [
+	{ key: 'features', label: 'Platform', href: '/features/' },
+	{ key: 'enterprise', label: 'Enterprise', href: '/enterprise/' },
+	{ key: 'architecture', label: 'Architecture', href: '/architecture/' },
+	{ key: 'compare', label: 'Compare', href: '/compare/' },
+	{ key: 'cost', label: 'Cost to run', href: '/docs/cost/' },
+	{ key: 'docs', label: 'Docs', href: '/docs/' },
+];
+const FOOTER: { title: string; links: [string, string][] }[] = [
+	{
+		title: 'Platform',
+		links: [
+			['Logs', '/features/#logs'],
+			['Traces', '/features/#traces'],
+			['Metrics', '/features/#metrics'],
+			['Synthetics', '/features/#synthetics'],
+			['Infrastructure', '/features/#infrastructure'],
+			['Cost and posture', '/features/#cloud'],
+			['AI and MCP', '/features/#ai'],
+		],
+	},
+	{
+		title: 'Compare',
+		links: [
+			['Datadog alternative', '/compare/datadog/'],
+			['Splunk alternative', '/compare/splunk/'],
+			['Grafana alternative', '/compare/grafana/'],
+			['Elastic alternative', '/compare/elastic/'],
+			['All comparisons', '/compare/'],
+		],
+	},
+	{
+		title: 'Learn',
+		links: [
+			['Docs', '/docs/'],
+			['Best practices', '/docs/best-practices/production-checklist/'],
+			['Reference architectures', '/docs/architectures/'],
+			['Cost to run', '/docs/cost/'],
+			['Security and governance', '/enterprise/'],
+			['Live demo', 'https://demo.obzly.com'],
+		],
+	},
+	{
+		title: 'Project',
+		links: [
+			['GitHub', GITHUB],
+			['Releases', `${GITHUB}/releases`],
+			['Community', '/community/'],
+			['Support Obzly', '/donate/'],
+			['Report a vulnerability', `${GITHUB}/blob/main/SECURITY.md`],
+			['Code of conduct', `${GITHUB}/blob/main/CODE_OF_CONDUCT.md`],
+			['License', `${GITHUB}/blob/main/LICENSE`],
+			['Disclaimer', '/disclaimer/'],
+		],
+	},
+];
 const canonical = new URL(Astro.url.pathname, Astro.site);
 // Compare pages and the pages in src/seo/cards.ts have their own image; anything else uses the home page's.
 const path = Astro.url.pathname;
@@ -68,6 +124,7 @@ const image = ogImageUrl(path.startsWith('/compare/') || hasMarketingCard(path) 
 				</symbol>
 				<marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-head" d="M0,0 L10,5 L0,10 z"></path></marker>
 				<marker id="aha" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-head acc" d="M0,0 L10,5 L0,10 z"></path></marker>
+				<marker id="ahw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-head amb" d="M0,0 L10,5 L0,10 z"></path></marker>
 			</defs>
 		</svg>
 
@@ -75,15 +132,11 @@ const image = ogImageUrl(path.startsWith('/compare/') || hasMarketingCard(path) 
 			<div class="wrap">
 				<a class="brand" href="/" aria-label="Obzly home"><svg><use href="#logo"></use></svg>Obzly</a>
 				<nav class="nav" id="nav" aria-label="Main">
-					<a href="/features/" aria-current={current === 'features' ? 'page' : undefined}>Features</a>
-					<a href="/architecture/" aria-current={current === 'architecture' ? 'page' : undefined}>Architecture</a>
-					<a href="/compare/" aria-current={current === 'compare' ? 'page' : undefined}>Compare</a>
-					<a href="/community/" aria-current={current === 'community' ? 'page' : undefined}>Community</a>
-					<a href="/docs/">Docs</a>
+					{NAV.map((n) => <a href={n.href} aria-current={current === n.key ? 'page' : undefined}>{n.label}</a>)}
 					<span class="spacer"></span>
-					<a class="ext" href="https://demo.obzly.com">Live demo</a>
-					<a class="ext" href={`${GITHUB}/releases`}>Releases</a>
-					<a class="ext" href={GITHUB}>GitHub</a>
+					<a class="nav-gh" href={GITHUB} aria-label="Obzly on GitHub"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.93-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.71 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.77-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.19c0 .21.15.46.55.38A8 8 0 0 0 8 0z"></path></svg><span>GitHub</span></a>
+					<a class="btn btn-ghost" href="https://demo.obzly.com">Live demo</a>
+					<a class="btn btn-primary" href="/docs/getting-started/quick-install/">Get started</a>
 				</nav>
 				<button class="icon-btn" id="theme-btn" type="button" aria-label="Switch colour theme" title="Switch colour theme">
 					<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg>
@@ -98,18 +151,18 @@ const image = ogImageUrl(path.startsWith('/compare/') || hasMarketingCard(path) 
 			<slot />
 		</main>
 
-		<footer>
+		<footer class="site-footer">
 			<div class="wrap">
-				<a class="brand" href="/" style="color:var(--fg);font-size:1.1rem"><svg style="width:26px;height:26px"><use href="#logo"></use></svg>Obzly</a>
-				<nav aria-label="Footer">
-					<a href="/features/">Features</a><a href="/architecture/">Architecture</a><a href="/compare/">Compare</a><a href="/community/">Community</a><a href="/docs/">Docs</a><a href="https://demo.obzly.com">Live demo</a><a href="/donate/">Support Obzly</a>
-					<a href={GITHUB}>GitHub</a>
-					<a href={`${GITHUB}/releases`}>Releases</a>
-					<a href={`${GITHUB}/blob/main/LICENSE`}>Apache 2.0</a>
-					<a href={`${GITHUB}/blob/main/CODE_OF_CONDUCT.md`}>Code of conduct</a>
-					<a href={`${GITHUB}/blob/main/SECURITY.md`}>Security</a>
-					<a href="/disclaimer/">Disclaimer</a>
-				</nav>
+				<div class="f-about">
+					<a class="brand" href="/"><svg aria-hidden="true"><use href="#logo"></use></svg>Obzly</a>
+					<p>Open-source, self-hosted observability. Apache 2.0.</p>
+				</div>
+				{FOOTER.map((col) => (
+					<nav aria-label={col.title}>
+						<b>{col.title}</b>
+						{col.links.map(([label, href]) => <a href={href}>{label}</a>)}
+					</nav>
+				))}
 			</div>
 		</footer>
 

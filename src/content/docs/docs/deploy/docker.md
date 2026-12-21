@@ -63,11 +63,14 @@ s3://obzly-segments?endpoint=http://minio:9000&region=us-east-1&use_path_style=t
 
 The MinIO console is published on `127.0.0.1:9001` only.
 
-### AWS S3, GCS or Azure Blob
+### Amazon S3
 
-Set `OBJECT_STORAGE_URL` to `s3://harborline-obzly?region=eu-west-1` (or `gs://bucket`,
-`azblob://container`) and provide credentials. Outside Kubernetes there is no IRSA, so for S3 use
+Set `OBJECT_STORAGE_URL` to `s3://harborline-obzly?region=eu-west-1` and provide credentials. Outside Kubernetes there is no IRSA, so for S3 use
 static `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` credentials. The bucket must already exist.
+
+Only the S3 driver is built in, so `gs://` and `azblob://` addresses don't work. On Azure and Google
+Cloud, use an S3-compatible store: see [Azure AKS](/docs/architectures/azure-aks/#object-storage) and
+[Google GKE](/docs/architectures/google-gke/#object-storage).
 
 ## HA and scale-out
 

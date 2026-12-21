@@ -1,0 +1,189 @@
+---
+title: Obzly on Azure AKS, reference architecture
+description: Run highly available Obzly on Azure Kubernetes Service. Why it needs an S3-compatible store, sizes for 100 GB and 1 TB per day, timeouts and Helm values.
+---
+
+{/* Source: obzly/backend/cmd/main.go, obzly/backend/go.mod, obzly/deploy/helm/obzly/values.yaml, obzly/deploy/helm/obzly/templates/_helpers.tpl, obzly/docs/configuration.md, obzly/docs/runbooks/dr.md, obzly/docs/runbooks/backup-restore.md */}
+
+import ReferenceArch from '../../../../components/diagrams/ReferenceArch.astro';
+import { azureAks } from '../../../../data/architectures';
+
+One Obzly Site on Azure Kubernetes Service across three availability zones. The compute side is the
+same as on any cloud. Object storage is not: read the next section before you plan this.
+
+:::caution[Obzly can't write to Azure Blob Storage]
+Obzly v1.3.5 opens object storage through its S3 driver only. An `azblob://` address stops the
+process at start, and Blob Storage has no S3 API to use instead. You need an S3-compatible store,
+such as MinIO, on Azure managed disks or reachable from Azure. If running one isn't acceptable to
+you, run the Site on another platform and send data to it from Azure.
+:::
+
+<ReferenceArch id="arch-aks" diagram={azureAks} />
+
+## What is tested and what isn't
+
+| Part | Status |
+| --- | --- |
+| Helm chart on Kubernetes 1.23 or later | Maintained, and not tied to a cloud |
+| Object storage on MinIO | Used by the project's own Docker examples |
+| AKS-specific manifests | None. The project's plain manifests target EKS |
+| The Azure settings on this page (Application Gateway, Spot labels, zones) | Taken from Microsoft's documentation. The project doesn't test them |
+| Azure resources in the inventory, cost and posture | Supported through [cloud connections](/docs/how-to/cloud-connections/), and separate from where Obzly runs |
+
+Run a trial at your real volume before you depend on it.
+
+## Components and sizes
+
+From [System requirements](/docs/getting-started/requirements/#recommended). Pick a VM size with
+the CPU and memory shown.
+
+| Part | Runs on | 100 GB per day | 1 TB per day |
+| --- | --- | --- | --- |
+| `api` | AKS | 2 × 4 vCPU, 16 GiB | 4 × 4 vCPU, 16 GiB |
+| `worker` | AKS | 1 × 2 vCPU, 8 GiB | 1 × 4 vCPU, 16 GiB |
+| `querier` | AKS | In `api`, or 1 × 4 vCPU, 16 GiB | 2 × 4 vCPU, 16 GiB |
+| `broker` | AKS, regular nodes | 3 × 1 vCPU, 4 GiB, 50 GiB disk each | 3 × 2 vCPU, 8 GiB, 50 GiB disk each |
+| Postgres | Azure Database for PostgreSQL, with a standby in another zone | 2 vCPU, 8 GiB | 4 vCPU, 16 GiB |
+| Valkey | The chart's own pod, or your own | The chart's own pod | 2 vCPU, about 6 GiB |
+| Object storage, one year | S3-compatible store on managed disks | 4.6 TB | 46 TB |
+
+The storage row is the data itself. A store that protects data with erasure coding or replicas needs
+more raw disk than that. See [Cost on Azure](/docs/cost/azure/).
+
+## Object storage
+
+Obzly signs in to the store with a static access key. Azure workload identity can't be used here,
+because it issues Microsoft Entra tokens and the store expects S3 keys.
+
+1. Create a bucket, for example `obzly-segments`, and turn on versioning. Expire noncurrent versions
+   after 14 days.
+2. Create an access key limited to that bucket, with the same rights as on S3: list the bucket, and
+   get, put, tag and delete objects.
+3. Put the key in the Secret the chart reads, as `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`.
+   The names are those of the S3 client, whatever the store.
+
+```bash
+kubectl -n obzly create secret generic obzly-secrets \
+  --from-literal=DATABASE_DSN='host=obzly-db.harborline.example user=obzly password=CHANGE_ME dbname=obzly port=5432 sslmode=require' \
+  --from-literal=NATS_TOKEN="$(openssl rand -hex 32)" \
+  --from-literal=QUERIER_TOKEN="$(openssl rand -hex 32)" \
+  --from-literal=VALKEY_PASSWORD='CHANGE_ME' \
+  --from-literal=AWS_ACCESS_KEY_ID='CHANGE_ME' \
+  --from-literal=AWS_SECRET_ACCESS_KEY='CHANGE_ME'
+```
+
+Rotate the key by changing the Secret and restarting the `api`, `worker` and `querier` pods. Pods
+read it only at start.
+
+## Helm values
+
+For 1 TB per day. For 100 GB, set `api.replicas: 2`, set `querier.replicas: 1` or
+`querier.enabled: false`, keep the chart's `broker.resources`, and keep `valkey.enabled: true`.
+
+```yaml title="values.yaml"
+mode: ha
+
+config:
+  objectStorageUrl: s3://obzly-segments?endpoint=https://minio.harborline.example&region=us-east-1&use_path_style=true&hostname_immutable=true
+  publicUrl: https://obzly.harborline.example
+  # The Application Gateway's subnet.
+  trustedProxies: 10.40.0.0/24
+
+secrets:
+  existingSecret: obzly-secrets
+
+ingress:
+  enabled: true
+  className: azure-application-gateway
+  annotations:
+    appgw.ingress.kubernetes.io/request-timeout: "180"
+    appgw.ingress.kubernetes.io/health-probe-path: /api/v1/system/ready
+  hosts:
+    - host: obzly.harborline.example
+  tls:
+    - secretName: obzly-tls
+      hosts: [obzly.harborline.example]
+
+api:
+  replicas: 4
+  resources:
+    requests: {cpu: "3", memory: 12Gi}
+    limits: {cpu: "4", memory: 14Gi}
+
+worker:
+  replicas: 1
+  resources:
+    requests: {cpu: "3", memory: 12Gi}
+    limits: {cpu: "4", memory: 12Gi}
+
+querier:
+  replicas: 2
+  resources:
+    requests: {cpu: "3", memory: 12Gi}
+    limits: {cpu: "4", memory: 14Gi}
+
+broker:
+  replicas: 3
+  storage:
+    size: 50Gi
+    storageClass: managed-csi-premium
+  resources:
+    requests: {cpu: 1500m, memory: 4Gi}
+    limits: {memory: 6Gi}
+
+valkey:
+  enabled: false
+  external:
+    host: valkey.harborline.example
+    port: 6379
+    ssl: true
+```
+
+The `region` is required by the S3 client. MinIO uses `us-east-1` unless you configured another.
+Add `disable_https=true` only for a store that serves plain HTTP inside the cluster.
+
+## Network
+
+The [port table](/docs/architectures/#network-ports) is the same on every platform. On Azure:
+
+- **Request timeout.** The Application Gateway ingress controller gives a backend
+  [30 seconds by default](https://learn.microsoft.com/en-us/azure/application-gateway/ingress-controller-annotations).
+  Set 180, or wide searches fail.
+- **Client IP addresses.** Application Gateway writes `X-Forwarded-For` as
+  [a list of `IP:port`](https://learn.microsoft.com/en-us/azure/application-gateway/how-application-gateway-works).
+  Obzly expects plain addresses and falls back to the gateway's own address, so sign-in limits, IP
+  allow-lists and the audit log would see one client for everyone. Add a
+  [rewrite rule](https://learn.microsoft.com/en-us/azure/application-gateway/rewrite-http-headers-url)
+  that removes the port, or use an ingress controller that sends plain addresses. Check the result in
+  the audit log.
+- **Network policies.** The chart's policies need a cluster with a network policy engine. Without
+  one they are ignored.
+
+## Node placement
+
+- Create the node pools with zones 1, 2 and 3. AKS labels nodes with values such as `westeurope-1`,
+  and the chart spreads brokers over them.
+  [Nodes in a regional pool have no zone guarantee](https://learn.microsoft.com/en-us/azure/aks/availability-zones-overview),
+  and the brokers won't schedule without a zone label.
+- Keep brokers off Spot nodes. AKS puts the taint
+  [`kubernetes.azure.com/scalesetpriority=spot:NoSchedule`](https://learn.microsoft.com/en-us/azure/aks/spot-node-pool)
+  on them, so brokers stay away as long as you give them no toleration for it.
+- To run queriers on Spot, give them that toleration in `querier.tolerations`.
+- A locally redundant disk can't attach in another zone. That is fine for brokers, which each stay in
+  one zone, but leave room in every zone for a replacement node.
+
+## What fails and what happens
+
+| Failure | What happens | What to do |
+| --- | --- | --- |
+| An availability zone | Two brokers keep a quorum, `api` pods elsewhere serve, Postgres fails over to its standby | Nothing, if the other zones have capacity and the object store survives losing a zone |
+| The S3-compatible store | Batches stay in the brokers until their upload succeeds, for about an hour of ingest. Old data can't be read | Restore the store. It is now a service you operate, so plan its own redundancy and backups |
+| A lost or corrupted bucket | The telemetry in it is gone | Restore from the store's replica or versions, then run `reconcile` |
+| Two brokers, or their disks | Ingest stops. Batches not yet in Parquet are at risk | Bring the pods back with their volumes |
+| Postgres primary | Queries and sign-in fail until failover ends | Nothing. For a bad write, use [point-in-time recovery](/docs/operations/backup-restore/) |
+
+## Related
+
+- [Reference architectures](/docs/architectures/): the common layout and the full failure table
+- [Helm chart](/docs/deploy/helm/)
+- [Cloud connections](/docs/how-to/cloud-connections/): watch your Azure subscriptions from any Site
