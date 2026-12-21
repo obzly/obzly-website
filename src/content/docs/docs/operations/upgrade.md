@@ -411,7 +411,7 @@ None of these is needed, and each is safe to do later on its own:
   - **Notifications:** alert rules gain a severity, taken from each rule's `severity` label
     (critical → Critical; high or error → High; warning or medium → Medium; info or low → Low;
     none → Medium); check rules that had no label. Messages start with a severity emoji, Slack
-    messages use a coloured bar, PagerDuty events carry the mapped severity instead of always
+    messages use a colored bar, PagerDuty events carry the mapped severity instead of always
     `error`, and webhooks gain `kind`, `severity`, `description` and `link`. Set `PUBLIC_URL` on
     standalone installs so messages link back to Obzly. See
     [Alerts & notifications](/docs/how-to/alerts/).

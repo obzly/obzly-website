@@ -1,0 +1,70 @@
+---
+// One cloud's monthly bill for one size, line by line. All figures come from src/data/cost.ts.
+import { SIZES, bill, count, total, usdCents, usdUnit, type CloudId, type SizeId } from '../../data/cost';
+
+interface Props {
+	cloud: CloudId;
+	size: SizeId;
+}
+const { cloud, size } = Astro.props;
+const lines = bill(cloud, size);
+---
+
+<table class="cost-table">
+	<thead>
+		<tr>
+			<th scope="col">Resource</th>
+			<th scope="col">Service and size</th>
+			<th scope="col" class="num">Quantity</th>
+			<th scope="col" class="num">Unit price</th>
+			<th scope="col" class="num">Monthly</th>
+		</tr>
+	</thead>
+	<tbody>
+		{
+			lines.map((line) => (
+				<tr>
+					<td>{line.resource}</td>
+					<td>
+						{line.service}
+						<br />
+						<small>{line.size}</small>
+					</td>
+					<td class="num">
+						{count(line.quantity)} {line.counted}
+					</td>
+					<td class="num">
+						<a href={line.source}>{usdUnit(line.unitPrice)}</a>
+						<br />
+						<small>per {line.unit}</small>
+					</td>
+					<td class="num">{usdCents(line.monthly)}</td>
+				</tr>
+			))
+		}
+	</tbody>
+	<tfoot>
+		<tr>
+			<th scope="row" colspan="4">{SIZES[size].name}, 30 days' retention, per month</th>
+			<td class="num"><strong>{usdCents(total(cloud, size))}</strong></td>
+		</tr>
+		<tr>
+			<th scope="row" colspan="4">The same with 1 year's retention, once a year of data is stored</th>
+			<td class="num"><strong>{usdCents(total(cloud, size, { retentionDays: 365 }))}</strong></td>
+		</tr>
+	</tfoot>
+</table>
+
+<style>
+	.num {
+		text-align: end;
+		font-variant-numeric: tabular-nums;
+	}
+	small {
+		color: var(--sl-color-gray-3);
+	}
+	tfoot th {
+		text-align: start;
+		font-weight: 600;
+	}
+</style>

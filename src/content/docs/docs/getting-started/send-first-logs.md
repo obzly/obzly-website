@@ -1,6 +1,6 @@
 ---
 title: Send your first logs
-description: Send logs to Obzly over plain HTTP, OTLP, or Prometheus remote-write.
+description: Send your first logs to Obzly over plain HTTP with curl, over OTLP gRPC or HTTP from OpenTelemetry, and send metrics with Prometheus remote-write.
 ---
 
 You need a [project ID and an API key](/docs/getting-started/first-project/). The examples use
@@ -30,8 +30,8 @@ second limit or the ingest buffer is full: nothing in it was stored, so send it 
 
 The **Ingestion status** card on the project's **Data Sources** page shows whether each signal is
 **Sending**, **Quiet** or **Stopped**, and how much data was refused in the last 24 hours, per
-signal and reason (over the rate limit, buffer full, invalid API key, sender not allowed and
-others).
+signal and reason (over the rate limit, buffer full, empty message and others). A request with a wrong
+or missing API key isn't counted, because it belongs to no project: look for a `401` in the sender's log.
 
 ## OpenTelemetry (OTLP)
 
@@ -71,7 +71,7 @@ For example, an OTel Collector exporter:
 
 ```yaml
 exporters:
-  otlphttp:
+  otlp_http:
     endpoint: http://localhost:4005
     headers:
       X-API-Key: YOUR_API_KEY
@@ -86,7 +86,8 @@ included, for 35+ common sources such as Nginx, Postgres, Kafka, Kubernetes and 
 
 Metrics can also arrive by Prometheus remote-write (protocol 1.0) at `POST /api/v1/write`, with the
 API key in `X-API-Key` or as an `Authorization: Bearer` token. To query metrics with PromQL from
-Grafana, see [Grafana and PromQL](/docs/how-to/grafana-promql/).
+Grafana, see [Grafana and PromQL](/docs/how-to/grafana-promql/). For the Prometheus side, see
+[Prometheus remote write](/docs/how-to/prometheus-remote-write/).
 
 ## Attribute names
 
@@ -109,6 +110,8 @@ searches, PromQL and imported dashboards.
 
 ## Next steps
 
+- [Instrument your app](/docs/how-to/instrument-your-app/) in Node.js, Python, Java, Go or .NET.
+- Nothing shows up? See [Troubleshoot missing data](/docs/how-to/troubleshoot-missing-data/).
 - Search your logs in the UI, or over HTTP with the [log query API](/docs/reference/log-query-api/).
 - Set up [alerts](/docs/how-to/alerts/).
 - Let an AI assistant query your data through [MCP](/docs/how-to/mcp/).

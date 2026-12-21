@@ -27,6 +27,7 @@ export const GET: APIRoute = async () => {
 		'',
 		link('Home', '/', 'what Obzly is and how it works'),
 		link('Features', '/features/', 'everything in the open-source image'),
+		link('Enterprise', '/enterprise/', 'answers for a security review: data residency, identity, audit, supply chain, recovery'),
 		link('Architecture', '/architecture/', 'roles, ingest, storage, multi-site and probes'),
 		link('Docs overview', '/docs/', 'requirements and where each part of the docs is'),
 		'',

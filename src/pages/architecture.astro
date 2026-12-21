@@ -1,24 +1,33 @@
 ---
 import Marketing from '../layouts/Marketing.astro';
+import HowItWorks from '../components/diagrams/HowItWorks.astro';
 import SiteDiagram from '../components/diagrams/SiteDiagram.astro';
 import QueryPath from '../components/diagrams/QueryPath.astro';
 import MultiSite from '../components/diagrams/MultiSite.astro';
 import SyntheticsCloud from '../components/diagrams/SyntheticsCloud.astro';
+import { breadcrumbs } from '../seo/site';
 ---
 
 <Marketing
-	title="Architecture · Obzly"
+	title="Observability architecture: OTLP to Parquet on S3 · Obzly"
 	description="How Obzly runs: one image with api, worker, broker, querier and control-plane roles, JetStream ingest, Parquet on object storage, multi-site and probes."
 	current="architecture"
+	structuredData={[breadcrumbs([{ name: 'Obzly', path: '/' }, { name: 'Architecture' }])]}
 >
 	<div class="wrap">
 		<div class="page-hero">
 			<div class="eyebrow">Architecture</div>
-			<h1>One image, five roles</h1>
+			<h1>One image, five roles. <span>Each scales on its own.</span></h1>
 			<p class="lede">The single container is the smallest shape of one design. Set <code>SERVICE_MODE</code> and the same image runs each role on its own, so each part scales and fails independently.</p>
 			<nav class="jump" aria-label="Architecture sections">
-				<a href="#site">A Site</a><a href="#query-path">Query path</a><a href="#multi-site">Multi-site</a><a href="#synthetics">Synthetics &amp; cloud</a><a href="#scaling">Scaling &amp; HA</a>
+				<a href="#flow">Ingest to storage</a><a href="#site">A Site</a><a href="#query-path">Query path</a><a href="#multi-site">Multi-site</a><a href="#synthetics">Synthetics &amp; cloud</a><a href="#scaling">Scaling &amp; HA</a><a href="#run">Ways to run it</a>
 			</nav>
+		</div>
+
+		<div class="arch-block" id="flow">
+			<h2>OTLP in, Parquet on object storage</h2>
+			<p class="lede">A batch is acknowledged only once the JetStream buffer has stored it. Workers write ZSTD Parquet to object storage, and queriers read it back with a warm cache.</p>
+			<HowItWorks />
 		</div>
 
 		<div class="arch-block" id="site">
@@ -65,6 +74,37 @@ import SyntheticsCloud from '../components/diagrams/SyntheticsCloud.astro';
 				<div><h3>Self-monitoring</h3><p>Every role serves Prometheus metrics on an internal port and traces its own requests into a system project.</p></div>
 				<div><h3>Inventory per Site</h3><p>A worker on each Site rebuilds the inventory every 5 minutes from data already stored. The control plane keeps none of it and merges the Sites in your browser.</p></div>
 				<div><h3>Alerts survive the control plane</h3><p>Sites fetch the shared channels and email relay every 5 minutes, sealed to their own key, and keep the last copy if the control plane is unreachable.</p></div>
+			</div>
+		</div>
+
+		<div class="arch-block" id="run">
+			<h2>From one container to a cluster</h2>
+			<p class="lede">Start small. The same image grows into a highly available deployment when your volume does. For sizes, node pools and failure behaviour per cloud, see the <a href="/docs/architectures/">reference architectures</a>.</p>
+			<div class="steps">
+				<div class="step">
+					<div class="n"><b>1</b>Install script</div>
+					<h3>One Linux host</h3>
+					<p>Installs Docker if needed, starts Obzly with Postgres and Valkey, and restarts on reboot. About two minutes.</p>
+					<a href="/docs/getting-started/quick-install/">Quick install</a>
+				</div>
+				<div class="step">
+					<div class="n"><b>2</b>Docker Compose</div>
+					<h3>Your own compose file</h3>
+					<p>Copy the example compose and <code>.env</code>, set a Postgres password, run <code>docker compose up -d</code>.</p>
+					<a href="/docs/getting-started/docker-compose/">Docker Compose</a>
+				</div>
+				<div class="step">
+					<div class="n"><b>3</b>Helm, ha mode</div>
+					<h3>A highly available Site</h3>
+					<p>Three brokers, plus api, worker and querier replicas on Kubernetes, with Parquet in your bucket.</p>
+					<a href="/docs/deploy/helm/">Helm chart</a>
+				</div>
+				<div class="step">
+					<div class="n"><b>4</b>Control plane</div>
+					<h3>Many Sites, one login</h3>
+					<p>One control plane in front of regions, environments or business units. Data stays in each Site.</p>
+					<a href="/docs/deploy/multi-site/">Control plane and Sites</a>
+				</div>
 			</div>
 		</div>
 	</div>

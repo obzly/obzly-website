@@ -1,0 +1,124 @@
+---
+title: Obzly on Google Cloud, cost line by line
+description: What self-hosted Obzly costs a month on Google Kubernetes Engine at 5 GB, 100 GB and 1 TB a day - every line priced, with Axion, Spot and commitments.
+---
+
+{/* Prices and totals: src/data/cost.ts */}
+
+import BillTable from '../../../../components/cost/BillTable.astro';
+import NodePrices from '../../../../components/cost/NodePrices.astro';
+import OptionsTable from '../../../../components/cost/OptionsTable.astro';
+import { CHECKED, HEADLINE, STORE_FILL, VERSION_DAYS, count, part, percent, storeDiskGib, total, usd } from '../../../../data/cost';
+
+In `us-central1`, Obzly costs about **{usd(HEADLINE.gcp.starter)} a month** at 5 GB a day on one VM,
+**{usd(HEADLINE.gcp.ha)}** at 100 GB a day on a regional GKE cluster, and **{usd(HEADLINE.gcp.large)}** at 1 TB a day. These are
+Google Cloud list prices read on {CHECKED}, with 30 days' retention and on-demand x86 nodes. The
+sizes, method and assumptions are on [What it costs to run Obzly](/docs/cost/).
+
+:::caution[These bills include an object store you run]
+Obzly v1.3.5 has no driver for Google Cloud Storage. The two cluster sizes use an S3-compatible store on
+Hyperdisk instead. With a native driver, the same Large Site would cost about {usd(total('gcp', 'large', { store: 'bucket' }))}. Cloud Storage's
+S3-compatible API is untested with Obzly: see [Obzly on Google GKE](/docs/architectures/google-gke/#object-storage).
+:::
+
+Each unit price links to the Google page it came from. Google lists storage by the GiB-hour: multiply by
+730 for a month.
+
+## Starter: 5 GB a day
+
+One `n4-standard-2` running Obzly, Postgres and Valkey with
+[Docker Compose](/docs/getting-started/docker-compose/). TLS ends in a proxy on the VM, so there is
+no load balancer.
+
+<BillTable cloud="gcp" size="starter" />
+
+## HA Site: 100 GB a day
+
+Three `n4-standard-8` nodes in a regional GKE Standard cluster, one in each zone, with the
+[Helm chart](/docs/deploy/helm/) in `ha` mode.
+
+<BillTable cloud="gcp" size="ha" />
+
+## Large Site: 1 TB a day
+
+Three `n4-standard-16` nodes, two `querier` replicas and Memorystore for Valkey.
+
+<BillTable cloud="gcp" size="large" />
+
+## Axion, Spot and commitments
+
+The whole bill, with only the nodes and their disks changed:
+
+<OptionsTable cloud="gcp" />
+
+- **Spot** covers what [the docs allow](/docs/cost/#what-can-run-on-spot): one of two `api` replicas and
+  the `worker` on an HA Site; two of four `api`, the `worker` and both `querier`s on a Large Site.
+  Google can change Spot prices up to once a day.
+- **The flexible commitment** is applied to every node. Cloud SQL and Memorystore stay at on-demand prices here.
+- **Sustained-use discounts** don't apply: Google's
+  [list of eligible machines](https://docs.cloud.google.com/compute/docs/sustained-use-discounts) has
+  neither N4 nor N4A.
+
+### Node prices
+
+US dollars an hour. The commitment price was read for x86 only.
+
+<NodePrices cloud="gcp" />
+
+## What to change first on Google Cloud
+
+### Traffic between zones
+
+At 1 TB a day this is {usd(part('gcp', 'large', ['Traffic between zones']))} a month, {percent(part('gcp', 'large', ['Traffic between zones']), total('gcp', 'large'))} of the bill. Google charges
+$0.01 a GiB, to the sender only. See [how it is estimated](/docs/cost/#traffic-between-zones).
+
+- Sample noisy logs. Rules apply before the brokers, so each GB dropped saves all its crossings.
+- Running the nodes in one zone removes the charge, and also your protection from losing that zone.
+
+### Disks
+
+N4 and N4A machines use Hyperdisk only. Create a StorageClass with `type: hyperdisk-balanced`, as in
+[Google's guide](https://docs.cloud.google.com/kubernetes-engine/docs/how-to/persistent-volumes/hyperdisk),
+and set it in `broker.storage.storageClass`.
+
+### Cluster fee
+
+GKE charges $0.10 an hour for each cluster. Its monthly free credit covers zonal and Autopilot clusters,
+not a regional Standard one like this, so the bill has the full fee.
+
+### The object store
+
+The Large Site's store needs {count(storeDiskGib('large', 30))} GiB of disk for 30 days and {count(storeDiskGib('large', 365))} GiB for 1 year. That
+covers the data, parity, {VERSION_DAYS} days of old versions, and disks no more than {percent(STORE_FILL, 1)} full.
+
+- **Retention is the biggest lever.** Set it per project and signal, and shorten old versions if your
+  recovery plan allows.
+- **An S3-compatible store you already run** replaces these lines, if it is close to the cluster.
+
+## Questions
+
+### Can I use GKE Autopilot?
+
+These bills are for GKE Standard. Autopilot charges by pod request, so they don't carry over, and
+Obzly's docs don't cover it.
+
+### Do I need Memorystore?
+
+Not up to about 100 GB a day, where the bundled Valkey pod is enough. Above that, use a managed
+Valkey or give Valkey its own on-demand node.
+
+### Can I run it without GKE?
+
+Yes. One container on a VM carries 5 GB a day, and the
+[Minimum table](/docs/getting-started/requirements/#minimum) goes to 100 GB a day on one bigger
+machine with managed Postgres. You lose failover.
+
+## Check it yourself
+
+- [Google Cloud Pricing Calculator](https://cloud.google.com/products/calculator)
+- Price pages: [Compute Engine](https://cloud.google.com/products/compute/pricing/general-purpose),
+  [Spot VMs](https://cloud.google.com/spot-vms/pricing), [GKE](https://cloud.google.com/kubernetes-engine/pricing),
+  [disks](https://cloud.google.com/compute/disks-image-pricing),
+  [Cloud SQL](https://cloud.google.com/sql/pricing), [Memorystore for Valkey](https://cloud.google.com/memorystore/valkey/pricing),
+  [load balancing](https://cloud.google.com/load-balancing/pricing), [network](https://cloud.google.com/vpc/network-pricing)
+- To build it, see [Obzly on Google Kubernetes Engine](/docs/architectures/google-gke/) and [Helm](/docs/deploy/helm/)

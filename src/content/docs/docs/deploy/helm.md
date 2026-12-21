@@ -1,6 +1,6 @@
 ---
 title: Helm chart
-description: Deploy an Obzly Site or control plane on any Kubernetes cluster with the Helm chart.
+description: "Deploy a highly available Obzly Site, a single pod or a control plane on Kubernetes with one Helm chart: values, broker TLS, ingress and upgrades."
 ---
 
 One chart, in [`deploy/helm/obzly`](https://github.com/obzly/obzly/tree/main/deploy/helm/obzly),

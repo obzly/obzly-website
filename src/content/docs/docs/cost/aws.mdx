@@ -1,0 +1,133 @@
+---
+title: Obzly on AWS, cost line by line
+description: What self-hosted Obzly costs a month on Amazon EKS and EC2 at 5 GB, 100 GB and 1 TB a day - every line priced, with Graviton, Spot and Savings Plans.
+---
+
+{/* Prices and totals: src/data/cost.ts */}
+
+import BillTable from '../../../../components/cost/BillTable.astro';
+import NodePrices from '../../../../components/cost/NodePrices.astro';
+import OptionsTable from '../../../../components/cost/OptionsTable.astro';
+import { CHECKED, CLOUDS, HEADLINE, HOURS, colderClassSaving, part, percent, storedGb, count, total, usd } from '../../../../data/cost';
+
+In `us-east-1`, Obzly costs about **{usd(HEADLINE.aws.starter)} a month** at 5 GB a day on one EC2 instance,
+**{usd(HEADLINE.aws.ha)}** at 100 GB a day on a three-zone EKS cluster, and **{usd(HEADLINE.aws.large)}** at 1 TB a day. These are
+AWS list prices read on {CHECKED}, with 30 days' retention and on-demand x86 nodes. The sizes,
+method and assumptions are on [What it costs to run Obzly](/docs/cost/).
+
+Each unit price links to its source. Most are AWS's public price list files, which are large JSON
+documents.
+
+## Starter: 5 GB a day
+
+One `m7i.large` running Obzly, Postgres and Valkey with
+[Docker Compose](/docs/getting-started/docker-compose/). TLS ends in a proxy on the instance, so
+there is no load balancer.
+
+<BillTable cloud="aws" size="starter" />
+
+## HA Site: 100 GB a day
+
+Three `m7i.2xlarge` nodes in an EKS cluster, one in each zone, with the [Helm chart](/docs/deploy/helm/)
+in `ha` mode.
+
+<BillTable cloud="aws" size="ha" />
+
+## Large Site: 1 TB a day
+
+Three `m7i.4xlarge` nodes, two `querier` replicas and ElastiCache for Valkey.
+
+<BillTable cloud="aws" size="large" />
+
+## Graviton, Spot and Savings Plans
+
+The whole bill, with only the nodes and their disks changed:
+
+<OptionsTable cloud="aws" />
+
+- **Spot** covers what [the docs allow](/docs/cost/#what-can-run-on-spot): one of two `api` replicas and
+  the `worker` on an HA Site; two of four `api`, the `worker` and both `querier`s on a Large Site.
+  Spot prices are the lowest in the region when read. They differ by zone and change over time.
+- **The Savings Plan** is applied to every node. It doesn't cover RDS or ElastiCache, which have
+  reserved instances and nodes of their own.
+
+### Node prices
+
+US dollars an hour. The Savings Plan price was read for x86 only.
+
+<NodePrices cloud="aws" />
+
+## What to change first on AWS
+
+### Traffic between zones
+
+At 1 TB a day this is {usd(part('aws', 'large', ['Traffic between zones']))} a month, {percent(part('aws', 'large', ['Traffic between zones']), total('aws', 'large'))} of the bill. AWS charges $0.01 a GB on
+each side. See [how it is estimated](/docs/cost/#traffic-between-zones), and check yours in Cost
+Explorer under the usage type `DataTransfer-Regional-Bytes`.
+
+- Sample noisy logs. Rules apply before the brokers, so each GB dropped saves all its crossings.
+- Running the nodes in one zone removes the charge, and also your protection from losing that zone.
+- `broker.replicas: 1` removes the replication part, and broker failover with it.
+
+### NAT gateways
+
+- **Add an S3 gateway endpoint.** It has
+  [no additional charge](https://docs.aws.amazon.com/vpc/latest/privatelink/gateway-endpoints.html).
+  Without one, telemetry written to and read from S3 goes through NAT at $0.045 a GB.
+- **One NAT gateway instead of three** saves {usd(2 * HOURS * (CLOUDS.aws.prices.nat.usd + CLOUDS.aws.prices.ip.usd))} a month with its addresses. If its zone fails, the
+  other zones lose outbound calls such as notifications. Ingest and S3 writes continue.
+
+### S3 storage class
+
+With 1 year kept at 1 TB a day, {count((storedGb('large', 365) - storedGb('large', 30)) / 1000)} TB is older than 30 days. Moving it to Standard-IA takes
+{usd(colderClassSaving('aws', 'large', 365, 30))} a month off storage, before retrieval at $0.01 a GB and transition requests. Obzly tags
+its uploads with `obzly-stream`, `obzly-project` and `obzly-level`, so a rule can pick what moves:
+
+```json
+{
+  "Rules": [
+    {
+      "ID": "spans-to-ia",
+      "Status": "Enabled",
+      "Filter": {
+        "And": {
+          "Tags": [{ "Key": "obzly-stream", "Value": "spans" }],
+          "ObjectSizeGreaterThan": 1048576
+        }
+      },
+      "Transitions": [{ "Days": 30, "StorageClass": "STANDARD_IA" }]
+    }
+  ]
+}
+```
+
+Use only Standard-IA or Glacier Instant Retrieval. Obzly can't read objects in the other Glacier
+classes. Keep the 1 MB floor: smaller objects cost more to move than they save.
+
+## Questions
+
+### Can I run it without EKS?
+
+Yes. One container on EC2 carries 5 GB a day, and the
+[Minimum table](/docs/getting-started/requirements/#minimum) goes to 100 GB a day on one bigger
+machine with managed Postgres. You save the control plane, NAT and zone traffic, and lose failover.
+
+### Can I use Aurora instead of RDS?
+
+Yes. Any managed PostgreSQL works. Aurora is priced differently, so price it separately.
+
+### Do I need ElastiCache?
+
+Not up to about 100 GB a day, where the bundled Valkey pod is enough. Above that, use
+ElastiCache or give Valkey its own on-demand node.
+
+## Check it yourself
+
+- [AWS Pricing Calculator](https://calculator.aws/)
+- Price pages: [EC2](https://aws.amazon.com/ec2/pricing/on-demand/), [EC2 Spot](https://aws.amazon.com/ec2/spot/pricing/),
+  [Savings Plans](https://aws.amazon.com/savingsplans/compute-pricing/), [EKS](https://aws.amazon.com/eks/pricing/),
+  [S3](https://aws.amazon.com/s3/pricing/), [RDS for PostgreSQL](https://aws.amazon.com/rds/postgresql/pricing/),
+  [ElastiCache](https://aws.amazon.com/elasticache/pricing/),
+  [Elastic Load Balancing](https://aws.amazon.com/elasticloadbalancing/pricing/), [VPC](https://aws.amazon.com/vpc/pricing/)
+- To build it, see [Obzly on Amazon EKS](/docs/architectures/aws-eks/) and [Kubernetes (EKS)](/docs/deploy/kubernetes-eks/)
+- To watch your AWS bill in Obzly, see [Cloud cost and posture](/docs/how-to/cloud-cost-posture/)

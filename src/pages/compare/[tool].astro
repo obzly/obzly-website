@@ -4,7 +4,8 @@ import RunDiagram from '../../components/compare/RunDiagram.astro';
 import { CHECKED } from '../../data/compare/hub';
 import { PAGES } from '../../data/compare/index';
 import type { ToolPage } from '../../data/compare/types';
-import { breadcrumbs } from '../../seo/site';
+import Faq from '../../components/Faq.astro';
+import { breadcrumbs, faqPage } from '../../seo/site';
 
 export function getStaticPaths() {
 	return PAGES.map((page) => ({ params: { tool: page.slug }, props: { page } }));
@@ -15,18 +16,20 @@ interface Props {
 }
 
 const { page } = Astro.props;
+const checked = page.checked ?? CHECKED;
 const ISSUES = 'https://github.com/obzly/obzly-website/issues';
 ---
 
 <Marketing
 	title={page.searchTitle ?? `${page.name} alternative: Obzly vs ${page.name}`}
-	description={`Obzly is an open-source, self-hosted alternative to ${page.name}. Compare what you run, features, pricing and how to move over.`}
+	description={page.description ?? `Obzly is an open-source, self-hosted alternative to ${page.name}. Compare what you run, features, pricing and how to move over.`}
 	structuredData={[
 		breadcrumbs([
 			{ name: 'Obzly', path: '/' },
 			{ name: 'Compare', path: '/compare/' },
 			{ name: `Obzly vs ${page.name}` },
 		]),
+		...(page.faq ? [faqPage(page.faq)] : []),
 	]}
 	current="compare"
 >
@@ -35,11 +38,12 @@ const ISSUES = 'https://github.com/obzly/obzly-website/issues';
 			<div class="crumbs"><a href="/compare/">Compare</a> / {page.name}</div>
 			<h1>Obzly vs {page.name}</h1>
 			<p class="lede">{page.summary}</p>
-			<p class="checked">Checked {CHECKED} against {page.name}'s own docs and pricing. <a href="#sources">Sources</a></p>
+			<p class="checked">Checked {checked} against {page.name}'s own docs and pricing. <a href="#sources">Sources</a></p>
 			<nav class="jump" aria-label="On this page">
 				<a href="#choose">Which to choose</a><a href="#run">What you run</a><a href="#table">Feature by feature</a>
 				{page.both && <a href="#both">Use both</a>}
 				<a href="#move">Moving over</a>
+				{page.faq && <a href="#questions">Questions</a>}
 			</nav>
 		</div>
 
@@ -128,10 +132,26 @@ const ISSUES = 'https://github.com/obzly/obzly-website/issues';
 			</ol>
 		</div>
 
+		{
+			page.faq && (
+				<div class="arch-block" id="questions">
+					<h2>Questions about {page.name} and Obzly</h2>
+					<Faq items={page.faq} open={page.faq.length} />
+				</div>
+			)
+		}
+
+		<div class="arch-block" id="others">
+			<h2>Other comparisons</h2>
+			<nav class="jump" style="margin-top:0" aria-label="Other comparisons">
+				{PAGES.filter((p) => p.slug !== page.slug).map((p) => <a href={`/compare/${p.slug}/`}>Obzly vs {p.name}</a>)}
+			</nav>
+		</div>
+
 		<div class="arch-block" id="sources" style="padding-bottom:64px">
 			<h2>Sources</h2>
 			<p class="fine">
-				Every {page.name} fact on this page comes from its vendor's own pages, read on {CHECKED}. Plan names and prices change;
+				Every {page.name} fact on this page comes from its vendor's own pages, read on {checked}. Plan names and prices change;
 				check the linked page before you decide. Product names are trademarks of their owners; see the <a href="/disclaimer/#third-parties">disclaimer</a>.
 			</p>
 			<ul class="srclist">

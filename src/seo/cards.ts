@@ -16,13 +16,18 @@ export interface Card {
 const MARKETING: Record<string, Omit<Card, 'slug'>> = {
 	'/': {
 		label: 'Open source · Apache 2.0',
-		title: 'Self-hosted observability, from one container to an enterprise cluster',
-		subtitle: 'Logs, traces and metrics on OpenTelemetry. Data lands as Parquet in your own bucket.',
+		title: 'See everything. Send it to no one.',
+		subtitle: 'Open-source, self-hosted observability on OpenTelemetry. Data lands as Parquet in your own bucket.',
 	},
 	'/features/': {
-		label: 'Features',
-		title: 'Everything in one open-source image',
+		label: 'Platform',
+		title: 'Everything you need to see production',
 		subtitle: 'Logs, traces, metrics, synthetics, infrastructure, cloud cost and posture, alerts and MCP.',
+	},
+	'/enterprise/': {
+		label: 'Security and governance',
+		title: 'Answers for the security review',
+		subtitle: 'Data residency, SSO, SCIM, enforced MFA, audit log, signed releases and recovery runbooks.',
 	},
 	'/architecture/': {
 		label: 'Architecture',
@@ -32,7 +37,7 @@ const MARKETING: Record<string, Omit<Card, 'slug'>> = {
 	'/compare/': {
 		label: 'Compare',
 		title: 'How Obzly compares',
-		subtitle: 'Grafana LGTM, Elastic, OpenObserve, SigNoz, Datadog and Splunk, from each vendor’s own docs.',
+		subtitle: 'Datadog, Splunk, Dynatrace, New Relic, Grafana, Elastic and more, from each vendor’s own docs.',
 	},
 	'/community/': {
 		label: 'Community',
@@ -55,7 +60,11 @@ const MARKETING: Record<string, Omit<Card, 'slug'>> = {
 export const DOCS_SECTIONS: Record<string, string> = {
 	'getting-started': 'Getting started',
 	deploy: 'Deploy',
+	architectures: 'Reference architectures',
+	cost: 'Cost to run',
 	'how-to': 'How-tos',
+	'best-practices': 'Best practices',
+	migrate: 'Migrate',
 	operations: 'Operations',
 	reference: 'Reference',
 };

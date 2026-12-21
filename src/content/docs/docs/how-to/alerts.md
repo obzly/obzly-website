@@ -51,7 +51,7 @@ channel** and pick a kind:
 
 | Kind | Settings | Delivery |
 | --- | --- | --- |
-| Slack | An incoming webhook URL | A message with a side bar coloured by severity |
+| Slack | An incoming webhook URL | A message with a side bar colored by severity |
 | Webhook | An `http(s)` URL and optional headers, for example `Authorization` | A JSON `POST` (see [Webhook payload](#webhook-payload)) |
 | PagerDuty | An Events API v2 routing key | A trigger event at the rule's severity, resolved automatically on recovery |
 | Email | 1 to 20 recipients, for example `ops@harborline.example` | A plain-text email through the relay above |
@@ -473,3 +473,8 @@ A metrics rule as JSON:
 label, or Medium. Log rules put a [query tree](/docs/reference/log-query-api/#query-structure) in
 `query.logs` and an optional field in `query.groupBy`. Trace rules use `query.metric`,
 `query.serviceName`, `query.operationName` and `query.groupBy`.
+
+## Related
+
+- [Incidents](/docs/how-to/incidents/): errors grouped across services, without a rule.
+- [Dashboards](/docs/how-to/dashboards/): watch the same queries as charts.

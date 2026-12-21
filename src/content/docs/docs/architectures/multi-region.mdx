@@ -1,0 +1,163 @@
+---
+title: Multi-region Obzly, reference architecture
+description: Keep telemetry in each region with one Obzly Site per region and a control plane for sign-in. Placement, sizes, Helm values, ports and failure behaviour.
+---
+
+{/* Source: obzly/ARCHITECTURE.md, obzly/docs/configuration.md, obzly/deploy/helm/obzly/values.yaml, obzly/docs/runbooks/dr.md, obzly/docs/runbooks/upgrade.md, docs/deploy/multi-site.md */}
+
+import ReferenceArch from '../../../../components/diagrams/ReferenceArch.astro';
+import { multiRegion } from '../../../../data/architectures';
+
+Run one complete Obzly Site in each region, and one control plane that people sign in to. Telemetry
+stays in the region that produced it. Users get one address and one account.
+
+<ReferenceArch id="arch-multi" diagram={multiRegion} />
+
+## When to use it
+
+| You need | Use |
+| --- | --- |
+| Data that must stay in a country or region | One Site per region |
+| No cross-region transfer for every log line | One Site per region: collectors send locally |
+| A hard boundary between production and other environments, or between business units | One Site each. See [Multi-tenancy](/docs/best-practices/multi-tenancy/) |
+| Several teams in one region | One Site with projects. You don't need this page |
+| One Site to survive a region failure without downtime | Not available. A Site lives in one region; see [below](#what-this-doesnt-do) |
+
+## Components and sizes
+
+Each Site has the size of its own region's volume, not the total:
+
+| Per Site | 100 GB per day | 1 TB per day |
+| --- | --- | --- |
+| `api` | 2 × 4 vCPU, 16 GiB | 4 × 4 vCPU, 16 GiB |
+| `worker` | 1 × 2 vCPU, 8 GiB | 1 × 4 vCPU, 16 GiB |
+| `querier` | In `api`, or 1 × 4 vCPU, 16 GiB | 2 × 4 vCPU, 16 GiB |
+| `broker` | 3 × 1 vCPU, 4 GiB, 50 GiB volume each | 3 × 2 vCPU, 8 GiB, 50 GiB volume each |
+| Postgres | 2 vCPU, 8 GiB, with a standby | 4 vCPU, 16 GiB, with a standby |
+
+The control plane stores no telemetry, so it doesn't grow with your volume:
+
+| Control plane | Chart default |
+| --- | --- |
+| `control-plane` pods | 2, each requesting 250m CPU and 256 MiB, limited to 1 CPU and 1 GiB |
+| Postgres | Its own database, never one a Site uses. Give it a standby |
+| Valkey | The chart's own pod |
+| Object storage | None |
+
+Put the control plane in its own cluster, or at least its own namespace, in a region close to most
+of your users. Every query crosses it, so a user in Sydney with a control plane in Ireland waits for
+that round trip even when the Site is in Sydney.
+
+## Helm values
+
+The control plane:
+
+```yaml title="control-plane-values.yaml"
+mode: control-plane
+
+config:
+  publicUrl: https://obzly.harborline.example
+  trustedProxies: 10.10.0.0/16
+  extra:
+    # Only call Sites at these addresses.
+    CONTROL_PLANE_EGRESS_ALLOWLIST: 10.20.0.0/16,10.30.0.0/16,10.50.0.0/16
+
+secrets:
+  # Key: DATABASE_DSN
+  existingSecret: obzly-control-plane-secrets
+
+controlPlane:
+  replicas: 2
+
+ingress:
+  enabled: true
+  className: alb
+  annotations:
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/load-balancer-attributes: idle_timeout.timeout_seconds=180
+  hosts:
+    - host: obzly.harborline.example
+```
+
+Each Site is a normal install from its platform's page, plus these settings:
+
+```yaml title="site-eu-prod-values.yaml"
+config:
+  extra:
+    SITE_ID: eu-prod
+    SITE_NAME: EU production
+    # Exactly the control plane's publicUrl.
+    CONTROL_PLANE_ISSUER: https://obzly.harborline.example
+    # Accept sign-in from the control plane's addresses only.
+    CONTROL_PLANE_EGRESS_CIDRS: 10.10.0.0/16
+```
+
+Then register the Site in **Obzly settings → Sites** on the control plane and grant people access.
+A central admin has no access to a Site until someone grants it. The full steps are in
+[Control plane & Sites](/docs/deploy/multi-site/#enroll-a-site).
+
+## Identity
+
+- **People** sign in to the control plane, with a local account or OIDC single sign-on. SAML isn't
+  supported. MFA is enforced there once. SCIM provisions users there too.
+- **Sites** trust the control plane's signed assertions, checked against its public keys. No password
+  is shared with a Site.
+- **Collectors** use API keys created in a project on the Site. Keys work on that Site only.
+- **Object storage** access belongs to each Site: one bucket and one role per Site.
+
+## Network
+
+| From | To | Port | Notes |
+| --- | --- | --- | --- |
+| Users, MCP clients, identity provider (SCIM) | Control plane | `443` | The only address users need |
+| Control plane | Each Site's load balancer | `443` | Private addresses work, for example over peering |
+| Each Site | Control plane | `443` | Signing keys; notification channels every five minutes |
+| Collectors in the region | That region's Site | `443` | Never through the control plane |
+| Probes | Control plane and the Sites they report to | `443` | Outbound only |
+
+- **Timeouts.** Set at least 180 seconds on the load balancer in front of the control plane *and* on
+  each Site's. The control plane itself waits up to 180 seconds for a Site.
+- **Close the Site's query side.** Collectors need only the ingest paths. At the Site's ingress, allow
+  everything else from the control plane's addresses alone.
+  [Kubernetes on EKS](/docs/deploy/kubernetes-eks/#enroll-as-a-site) lists the paths.
+- **Senders on the internet** can reach a private Site through the control plane's relay
+  (`/ingest/<siteId>`, OTLP over HTTP). It is off until you turn it on for a Site, and meant for tools
+  such as AI assistants, not for your collectors.
+
+## Where each part runs
+
+- The control plane keeps no state in its pods. It can run on Spot with at least one on-demand
+  replica, because every request to every Site passes through it.
+- Inside a Site, placement follows its platform's page: brokers on on-demand nodes, one per zone.
+
+## What fails and what happens
+
+| Failure | What happens | What to do |
+| --- | --- | --- |
+| The control plane | Queries through it stop for every Site. Ingest continues, alerts still go out using each Site's last copy of the channels, and each Site's local admin can sign in directly | Restore its Postgres first, then the pods |
+| The control plane's Postgres | As above. It holds users, grants and the signing keys | Fail over, or restore to a point in time |
+| One Site, or its region | That region's data can't be read or written. Other Sites are unaffected | Rebuild the Site from its Postgres copy and replicated bucket |
+| The link between control plane and a Site | That Site can't be queried centrally. Its ingest and alerts continue | Repair the link |
+
+Test the local admin login on each Site before you need it.
+
+## Upgrades
+
+Upgrade every Site first and the control plane last. The control plane serves the UI and must not be
+more than one version newer than any Site it fronts. See [Upgrade](/docs/operations/upgrade/#order).
+
+## What this doesn't do
+
+- **No query across Sites.** The UI works on one Site at a time. The Infrastructure and Overview pages
+  are the exceptions: they read each Site and combine the results in your browser.
+- **No replication between Sites.** To survive losing a region, copy the Site's Postgres backups and
+  bucket to another region and practise the
+  [rebuild](/docs/operations/disaster-recovery/#full-rebuild-order). Or send critical telemetry to
+  two Sites from the collector, and pay to store it twice.
+
+## Related
+
+- [Control plane & Sites](/docs/deploy/multi-site/): concepts, accounts and enrolment
+- [AWS EKS](/docs/architectures/aws-eks/), [Azure AKS](/docs/architectures/azure-aks/),
+  [Google GKE](/docs/architectures/google-gke/) and [On-premises](/docs/architectures/on-premises/):
+  the shape of one Site

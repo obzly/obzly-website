@@ -1,0 +1,66 @@
+---
+// The same Site bought in other ways: arm64, Spot, a commitment. Computed in src/data/cost.ts.
+import { CLOUDS, SIZES, total, usd, type CloudId, type Options, type SizeId } from '../../data/cost';
+
+interface Props {
+	cloud: CloudId;
+}
+const { cloud } = Astro.props;
+const c = CLOUDS[cloud];
+const rows: { label: string; options: Options }[] = [
+	{ label: `${c.x86}, on demand (the bills above)`, options: {} },
+	{ label: `${c.arm64}, on demand`, options: { arch: 'arm64' } },
+	{ label: `${c.x86}, part on Spot`, options: { purchase: 'spot' } },
+	{ label: `${c.arm64}, part on Spot`, options: { arch: 'arm64', purchase: 'spot' } },
+	{ label: `${c.x86}, ${c.commitment}`, options: { purchase: 'commitment' } },
+];
+const sizes: SizeId[] = ['starter', 'ha', 'large'];
+const cell = (size: SizeId, options: Options) => {
+	if (size === 'starter' && options.purchase === 'spot') return null;
+	const now = total(cloud, size, options);
+	const base = total(cloud, size);
+	return { now, change: Math.round((100 * (now - base)) / base) };
+};
+---
+
+<table class="cost-table">
+	<thead>
+		<tr>
+			<th scope="col">Nodes</th>
+			{sizes.map((s) => <th scope="col" class="num">{SIZES[s].name}</th>)}
+		</tr>
+	</thead>
+	<tbody>
+		{
+			rows.map((row) => (
+				<tr>
+					<td>{row.label}</td>
+					{sizes.map((s) => {
+						const v = cell(s, row.options);
+						return (
+							<td class="num">
+								{v ? usd(v.now) : 'Not on Spot'}
+								{v && v.change !== 0 && (
+									<>
+										<br />
+										<small>{`${v.change > 0 ? '+' : '−'}${Math.abs(v.change)}%`}</small>
+									</>
+								)}
+							</td>
+						);
+					})}
+				</tr>
+			))
+		}
+	</tbody>
+</table>
+
+<style>
+	.num {
+		text-align: end;
+		font-variant-numeric: tabular-nums;
+	}
+	small {
+		color: var(--sl-color-gray-3);
+	}
+</style>

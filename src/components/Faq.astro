@@ -1,0 +1,25 @@
+---
+// Questions and answers as native <details>. Pass the same items to faqPage() in src/seo/site.ts.
+import type { Qa } from '../seo/site';
+
+interface Props {
+	items: Qa[];
+	/** How many start open. */
+	open?: number;
+}
+
+const { items, open = 1 } = Astro.props;
+---
+
+<div class="faq">
+	{
+		items.map((it, i) => (
+			<details open={i < open}>
+				<summary>{it.q}</summary>
+				<p>
+					{it.a} {it.link && <a href={it.link.href}>{it.link.label}</a>}
+				</p>
+			</details>
+		))
+	}
+</div>

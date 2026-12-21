@@ -251,7 +251,7 @@ settings reach the Site **within 5 minutes**.
   certificates expiring within 30 days.
   - **Availability** shows a **Timeline** per monitor (down, impacted and degraded monitors first,
     then the lowest uptime over the range) or a **Honeycomb**, one cell
-    per monitor with failing ones first, coloured by **Status** or **p95** and optionally grouped
+    per monitor with failing ones first, colored by **Status** or **p95** and optionally grouped
     **By folder**. The honeycomb is the default above 50 monitors, and your choice is remembered.
   - **Location health** shows one small honeycomb per location, with each monitor in the same
     place in all of them, then lists only the monitors failing somewhere.

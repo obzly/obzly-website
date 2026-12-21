@@ -1,0 +1,114 @@
+---
+import Marketing from '../layouts/Marketing.astro';
+import Faq from '../components/Faq.astro';
+import MultiSite from '../components/diagrams/MultiSite.astro';
+import { breadcrumbs, faqPage, type Qa } from '../seo/site';
+
+const GITHUB = 'https://github.com/obzly/obzly';
+const SECURITY = `${GITHUB}/blob/main/SECURITY.md`;
+
+/** What a security or architecture review asks, the answer, and where to check it. */
+const review: { area: string; rows: { q: string; a: string; link: [string, string] }[] }[] = [
+	{
+		area: 'Data residency',
+		rows: [
+			{ q: 'Where does telemetry live?', a: 'On your disks and in your object storage, as Parquet. No vendor receives it.', link: ['Architecture', '/architecture/#site'] },
+			{ q: 'Can each region keep its own data?', a: 'Yes. Each Site has its own brokers, database and bucket. The control plane stores identities and policy, not telemetry.', link: ['Control plane and Sites', '/docs/deploy/multi-site/'] },
+			{ q: 'What does Obzly call out to?', a: 'It asks GitHub for the latest release with an anonymous request, and UPDATE_CHECK=false turns that off. Other calls go to services you configure.', link: ['Configuration', '/docs/reference/configuration/'] },
+		],
+	},
+	{
+		area: 'Identity',
+		rows: [
+			{ q: 'How do people sign in?', a: 'Through any OpenID Connect provider, with groups mapped to roles. SAML is not supported.', link: ['SSO setup', '/docs/how-to/sso-scim/#set-up-an-sso-connector'] },
+			{ q: 'What happens when someone leaves?', a: 'SCIM 2.0 from Okta or Entra ID deactivates the accounts it created and revokes their sessions and tokens.', link: ['Deprovisioning', '/docs/how-to/sso-scim/#deprovisioning'] },
+			{ q: 'Is MFA enforced?', a: 'Yes, TOTP for every account. Per connector, you can trust the MFA your provider reports.', link: ['MFA', '/docs/how-to/sso-scim/#multi-factor-authentication'] },
+		],
+	},
+	{
+		area: 'Access and audit',
+		rows: [
+			{ q: 'How is access limited?', a: 'Roles per project, teams per organization and grants per Site. API keys carry scopes, so an ingest key cannot read.', link: ['Users, roles and API keys', '/docs/how-to/users-roles-api-keys/'] },
+			{ q: 'What is recorded?', a: 'Every change, every denied request and every MCP tool call, with CSV export. Entries are kept 365 days by default (MCP activity 90), and you set both.', link: ['Audit settings', '/docs/reference/configuration/'] },
+			{ q: 'What can AI assistants do?', a: "Read, with at most the user's own access. Write tools are off until the server turns them on.", link: ['MCP server', '/docs/how-to/mcp/'] },
+		],
+	},
+	{
+		area: 'Hardening and supply chain',
+		rows: [
+			{ q: 'How are secrets stored?', a: 'Encrypted with AES-256-GCM. The master key can come from outside the database, such as a mounted Kubernetes Secret.', link: ['Master key', '/docs/reference/configuration/#master-key'] },
+			{ q: 'How do pods run?', a: 'As a non-root user on a read-only root filesystem, with network policies for brokers and queriers and optional TLS between them.', link: ['Helm chart', '/docs/deploy/helm/'] },
+			{ q: 'Can we verify what we deploy?', a: 'Images and release files are signed with Sigstore and carry SBOMs and build provenance.', link: ['Verify a release', SECURITY] },
+		],
+	},
+	{
+		area: 'Resilience',
+		rows: [
+			{ q: 'What if a pod or a zone fails?', a: 'A batch is acknowledged only after a buffer replicated across three brokers has stored it. Losing one broker, a worker or an api pod loses no acknowledged data.', link: ['Failure scenarios', '/docs/operations/disaster-recovery/'] },
+			{ q: 'How do we recover?', a: 'Runbooks cover backup, restore order, a restore drill and a full rebuild. The target recovery point is 5 minutes.', link: ['Backup and restore', '/docs/operations/backup-restore/'] },
+			{ q: 'How do upgrades work?', a: 'Rolling, with drained readiness. A status page says whether it is safe to start.', link: ['Upgrade', '/docs/operations/upgrade/'] },
+		],
+	},
+];
+
+const faq: Qa[] = [
+	{ q: 'Is there an enterprise edition of Obzly?', a: 'No. SSO, SCIM, MFA, roles, the audit log and multi-site are in the same Apache 2.0 image as everything else.' },
+	{ q: 'Do you offer commercial support or a managed service?', a: 'No. You run Obzly yourself, with community support on GitHub. If you need a vendor to operate it under contract, a managed product is a better fit.', link: { label: 'Community and support', href: '/community/' } },
+	{ q: 'Does Obzly have SOC 2 or ISO 27001 certification?', a: 'No. Those certify a vendor that operates a service. You run Obzly inside your own controls, and the source code, SBOMs and signatures are public for your assessors.' },
+	{ q: 'How do we report a vulnerability?', a: "Privately, through the repository's Security tab on GitHub. The project aims to acknowledge a report within three working days.", link: { label: 'Security policy', href: SECURITY } },
+];
+---
+
+<Marketing
+	title="Enterprise observability with SSO, SCIM and audit log · Obzly"
+	description="Self-hosted observability for the security review: data residency per region, OIDC SSO, SCIM, enforced MFA, audit log, signed releases and recovery runbooks."
+	current="enterprise"
+	structuredData={[breadcrumbs([{ name: 'Obzly', path: '/' }, { name: 'Enterprise' }]), faqPage(faq)]}
+>
+	<div class="wrap">
+		<div class="page-hero">
+			<div class="eyebrow">Security and governance</div>
+			<h1>Answers for the security review. <span>With links to check them.</span></h1>
+			<p class="lede">Every control on this page is in the open-source image. There is no enterprise edition to buy.</p>
+			<nav class="jump" aria-label="On this page">
+				{review.map((r) => <a href={`#${r.area.toLowerCase().replace(/\s+/g, '-')}`}>{r.area}</a>)}<a href="#multi-site">Multi-site</a><a href="#questions">Questions</a>
+			</nav>
+		</div>
+
+		{review.map((r) => (
+			<div class="arch-block review" id={r.area.toLowerCase().replace(/\s+/g, '-')}>
+				<h2>{r.area}</h2>
+				<dl>
+					{r.rows.map((x) => (
+						<div>
+							<dt>{x.q}</dt>
+							<dd>{x.a}</dd>
+							<dd class="where"><a href={x.link[1]}>{x.link[0]}</a></dd>
+						</div>
+					))}
+				</dl>
+			</div>
+		))}
+
+		<div class="arch-block" id="multi-site">
+			<h2>One control plane, many Sites</h2>
+			<p class="lede">Give each region or business unit its own Site. People sign in once, and central policy decides which Sites and projects they reach.</p>
+			<MultiSite />
+		</div>
+
+		<div class="arch-block" id="questions">
+			<h2>Questions</h2>
+			<Faq items={faq} open={4} />
+		</div>
+
+		<div class="arch-block" style="padding-bottom:88px">
+			<h2>Plan a rollout</h2>
+			<div class="move-grid">
+				<div><h3><a href="/docs/architectures/">Reference architectures</a></h3><p>EKS, AKS, GKE, on-premises and multi-region.</p></div>
+				<div><h3><a href="/docs/cost/">Cost to run</a></h3><p>Line-by-line estimates for three sizes on three clouds.</p></div>
+				<div><h3><a href="/docs/best-practices/security-hardening/">Security hardening</a></h3><p>Settings to change before production.</p></div>
+				<div><h3><a href="/docs/best-practices/production-checklist/">Production checklist</a></h3><p>What to have in place before you depend on it.</p></div>
+			</div>
+		</div>
+	</div>
+</Marketing>

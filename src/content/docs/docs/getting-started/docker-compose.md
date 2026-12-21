@@ -1,6 +1,6 @@
 ---
 title: Docker Compose
-description: Run Obzly, Postgres and Valkey on one host with Docker Compose.
+description: "Run Obzly on one host with Docker Compose: the app container, Postgres and Valkey, with the ports, volumes and settings you need to start."
 ---
 
 Obzly runs as one app container next to its own Postgres and Valkey containers. This is the same

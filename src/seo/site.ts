@@ -68,6 +68,24 @@ export function breadcrumbs(crumbs: { name: string; path?: string }[]) {
 	};
 }
 
+export interface Qa {
+	q: string;
+	a: string;
+	link?: { label: string; href: string };
+}
+
+/** The questions a page answers. The text must be visible on that page (see components/Faq.astro). */
+export function faqPage(items: Qa[]) {
+	return {
+		'@type': 'FAQPage',
+		mainEntity: items.map((it) => ({
+			'@type': 'Question',
+			name: it.q,
+			acceptedAnswer: { '@type': 'Answer', text: it.a },
+		})),
+	};
+}
+
 /** One `<script type="application/ld+json">` body for one or more schema.org nodes. */
 export function jsonLd(nodes: object[]): string {
 	// `<` is escaped so text in the data can never close the script element.

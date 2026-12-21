@@ -1,0 +1,105 @@
+---
+title: Reference architectures for self-hosted Obzly
+description: Reference architectures for a highly available Obzly Site on AWS, Azure, Google Cloud or your own hardware, with sizes, ports and failure behaviour.
+---
+
+{/* Source: obzly/ARCHITECTURE.md, obzly/docs/runbooks/dr.md, obzly/docs/configuration.md, obzly/deploy/helm/obzly/values.yaml, obzly/backend/cmd/main.go, docs/getting-started/requirements.md */}
+
+import ReferenceArch from '../../../../components/diagrams/ReferenceArch.astro';
+import { generic } from '../../../../data/architectures';
+
+These pages show how to run Obzly in production, one per platform. Each has a diagram, sizes for
+100 GB and 1 TB of raw telemetry per day, Helm values you can start from, and what happens when a
+part fails.
+
+| Page | Use it when | Object storage | How far the project tests it |
+| --- | --- | --- | --- |
+| [AWS EKS](/docs/architectures/aws-eks/) | You run on AWS | Amazon S3, with an IAM role | The most complete path: manifests for EKS, IRSA and S3 permissions are documented and maintained |
+| [Azure AKS](/docs/architectures/azure-aks/) | You run on Azure | An S3-compatible store you run | The Helm chart is not specific to a cloud, but there are no AKS manifests |
+| [Google GKE](/docs/architectures/google-gke/) | You run on Google Cloud | An S3-compatible store you run | The Helm chart is not specific to a cloud, but there are no GKE manifests |
+| [On-premises](/docs/architectures/on-premises/) | You run your own Kubernetes | MinIO or another S3-compatible store | The Docker examples run against MinIO |
+| [Multi-region](/docs/architectures/multi-region/) | You have several regions, clusters or legal boundaries | One bucket per Site | Works with any of the above |
+
+## The common layout
+
+Every page uses the Helm chart's `ha` mode. The parts are the same everywhere; only the load
+balancer, the database service and the object store change.
+
+<ReferenceArch id="arch-generic" diagram={generic} />
+
+- **`api`** serves the UI, the REST API and OTLP. It keeps no data that can't be rebuilt.
+- **`broker`** holds acknowledged batches until a worker has written them. Three of them keep three
+  copies, one per zone.
+- **`worker`** writes Parquet, compacts it, applies retention and evaluates alerts.
+- **`querier`** runs query fragments against object storage, with a local cache.
+- **Postgres** holds users, settings and the catalog of every stored segment. It is the source of
+  truth, so it needs a standby and point-in-time recovery.
+- **Object storage** holds the telemetry.
+
+## Sizes
+
+These come from [System requirements](/docs/getting-started/requirements/#recommended). They are
+planning estimates, not benchmarks. "2 × 4 vCPU, 16 GiB" means two replicas of that size.
+
+| Part | 100 GB per day | 1 TB per day |
+| --- | --- | --- |
+| `api` | 2 × 4 vCPU, 16 GiB | 4 × 4 vCPU, 16 GiB |
+| `worker` | 1 × 2 vCPU, 8 GiB | 1 × 4 vCPU, 16 GiB |
+| `querier` | In `api`, or 1 × 4 vCPU, 16 GiB | 2 × 4 vCPU, 16 GiB |
+| `broker` | 3 × 1 vCPU, 4 GiB, 50 GiB volume each | 3 × 2 vCPU, 8 GiB, 50 GiB volume each |
+| Postgres | 2 vCPU, 8 GiB, with a standby | 4 vCPU, 16 GiB, with a standby |
+| Valkey | The chart's own pod | 2 vCPU, about 6 GiB |
+| Object storage, one year | 4.6 TB | 46 TB |
+
+Kubernetes keeps part of each node for itself, so a pod can't request the whole of a node of the
+same size. The Helm values on these pages request a little less than the table, so that one large
+replica fits a node of that size.
+
+:::caution[Object storage on Azure and Google Cloud]
+Obzly v1.3.5 opens object storage through its S3 driver only. An `azblob://` or `gs://` address
+stops the process at start. Use an S3-compatible store there. The
+[Azure](/docs/architectures/azure-aks/#object-storage) and
+[Google Cloud](/docs/architectures/google-gke/#object-storage) pages have the details.
+:::
+
+## Network ports
+
+| Port | From | To |
+| --- | --- | --- |
+| `443` | Users, collectors, probes | Load balancer |
+| `4005` | Load balancer | `api`: UI, REST API, OTLP over HTTP, remote write |
+| `4317` | Collectors inside the cluster | `api`: OTLP over gRPC |
+| `4222`, `6222`, `8222` | `api`, `worker`, `querier` and other brokers | `broker` |
+| `4319` | `api` | `querier`: query results |
+| `6379` | `api`, `worker`, `querier` | Valkey |
+| `5432` | `api`, `worker`, `querier` | Postgres |
+| `9464` | Your Prometheus | Every Obzly pod: metrics |
+
+Only `443` needs to be reachable from outside the cluster. The chart's Ingress sends everything to
+port `4005`, so use OTLP over HTTP from outside. gRPC on `4317` is for collectors in the cluster,
+unless you give it its own load balancer and turn on `tls.otlpGrpc`.
+
+Give every load balancer and proxy in the path an **idle or read timeout of at least 180 seconds**.
+A wide search can take up to 170 seconds, and many load balancers cut a quiet connection after 30
+or 60.
+
+## What fails and what happens
+
+| Failure | Effect | Data at risk |
+| --- | --- | --- |
+| One `api`, `worker` or `querier` pod | Kubernetes replaces it. Failed query fragments are retried on another querier | None |
+| One broker of three | The other two keep a quorum and ingest continues | None |
+| One zone | As above, all at once. The remaining `api` pods and two brokers carry on; Postgres fails over | None |
+| Two brokers, or their volumes | Ingest stops until a quorum is back | Acknowledged batches not yet written to Parquet |
+| Postgres primary | Queries, sign-in and settings wait for the failover | None with a synchronous standby. With point-in-time recovery, writes since the last shipped WAL |
+| Valkey | Ingest continues. Sign-in, Live Tail and background work that needs a lease wait until it is back | None: it holds caches and leases |
+| Object storage unavailable | Batches stay in the brokers until their upload succeeds. Queries on older data fail unless it is cached | None while the brokers' buffer lasts, about an hour of ingest |
+| The whole region | The Site is down until you rebuild it elsewhere | What wasn't replicated to another region |
+
+[Disaster recovery](/docs/operations/disaster-recovery/) has the recovery step for each case and
+the order for a full rebuild.
+
+## Before you go live
+
+Work through the [production checklist](/docs/best-practices/production-checklist/), and see
+[Security hardening](/docs/best-practices/security-hardening/) for keys, TLS and network policies.

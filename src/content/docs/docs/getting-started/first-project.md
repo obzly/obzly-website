@@ -1,6 +1,6 @@
 ---
 title: First project & API key
-description: Create a project, get its ID and API key, and give your team access.
+description: Create your first Obzly project, copy its project ID and API key, and give your team access, so your services can start sending logs, traces and metrics.
 ---
 
 Install Obzly once and use it for all your applications. Everything you send lands in a
@@ -65,6 +65,8 @@ The link works once. Otherwise you are shown the invite link to pass on yourself
 Organization owners and admins manage the teams of their organization, but adding new people to
 an organization takes a global admin or SCIM. On a standalone install, an organization admin can
 give a team a role only on projects they manage themselves.
+
+For the steps, see [Manage users, roles and API keys](/docs/how-to/users-roles-api-keys/).
 
 The **Users** page shows each user's **Last login** and **Last active** time, or **Never**, so you can
 spot accounts nobody uses.

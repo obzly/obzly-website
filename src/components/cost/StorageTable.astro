@@ -1,0 +1,39 @@
+---
+// The telemetry line at 30 days and at 1 year. From src/data/cost.ts.
+import { CLOUDS, CLOUD_IDS, SIZES, SIZE_IDS, count, storageLine, storedGb, usd } from '../../data/cost';
+
+const stored = (gb: number) => (gb >= 1000 ? `${(gb / 1000).toFixed(gb >= 10000 ? 0 : 2)} TB` : `${count(Math.round(gb))} GB`);
+const rows = SIZE_IDS.flatMap((s) => [30, 365].map((days) => ({ s, days })));
+---
+
+<table class="cost-table">
+	<thead>
+		<tr>
+			<th scope="col">Size</th>
+			<th scope="col">Retention</th>
+			<th scope="col" class="num">Stored</th>
+			{CLOUD_IDS.map((c) => <th scope="col" class="num">{CLOUDS[c].name}</th>)}
+		</tr>
+	</thead>
+	<tbody>
+		{
+			rows.map(({ s, days }) => (
+				<tr>
+					<td>{SIZES[s].name}</td>
+					<td>{days === 365 ? '1 year' : `${days} days`}</td>
+					<td class="num">{stored(storedGb(s, days))}</td>
+					{CLOUD_IDS.map((c) => (
+						<td class="num">{usd(storageLine(c, s, days).monthly)}</td>
+					))}
+				</tr>
+			))
+		}
+	</tbody>
+</table>
+
+<style>
+	.num {
+		text-align: end;
+		font-variant-numeric: tabular-nums;
+	}
+</style>

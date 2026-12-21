@@ -1,0 +1,46 @@
+---
+// One control plane in front of three Sites, each with its own storage.
+const sites = [
+	{ x: 0, name: 'Site · eu-west', shape: 'Helm, ha mode', roles: ['api', 'broker', 'worker', 'querier'], bucket: 'EU bucket', store: 'Parquet on S3' },
+	{ x: 392, name: 'Site · us-east', shape: 'Helm, ha mode', roles: ['api', 'broker', 'worker', 'querier'], bucket: 'US bucket', store: 'Parquet on S3' },
+	{ x: 784, name: 'Site · on-premises', shape: 'One container', roles: [], bucket: 'Local object store', store: 'Parquet on MinIO' },
+];
+---
+
+<svg class="sites-map" viewBox="-2 -2 1132 600" role="img" aria-labelledby="sm-t">
+	<title id="sm-t">People sign in through your identity provider to one control plane, which holds identity and policy. It sits in front of three Sites: eu-west and us-east on Kubernetes with api, broker, worker and querier roles, and on-premises in one container. Each Site writes Parquet to its own bucket.</title>
+	<rect class="d-box" x="364" y="0" width="400" height="48" rx="10"/>
+	<text class="sm-t" x="564" y="30" text-anchor="middle">Your people and identity provider</text>
+	<path class="d-arrow acc" d="M564 48 V78" marker-end="url(#aha)"/>
+	<rect class="sm-cp" x="364" y="80" width="400" height="88" rx="10"/>
+	<text class="sm-t cp" x="564" y="118" text-anchor="middle">Control plane</text>
+	<text class="sm-s cp" x="564" y="142" text-anchor="middle">SSO · SCIM · MFA · roles · quotas · audit log</text>
+	<text class="sm-s" x="792" y="118">Holds identities and policy.</text>
+	<text class="sm-s" x="792" y="140">Stores no telemetry.</text>
+	<path class="d-arrow acc" d="M564 168 V212"/>
+	{sites.map((s) => (
+		<g>
+			<path class="d-arrow acc" d={s.x + 172 === 564 ? `M564 212 V254` : `M564 212 H${s.x + 172} V254`} marker-end="url(#aha)"/>
+			<rect class="d-acc" x={s.x} y="256" width="344" height="208" rx="14"/>
+			<text class="sm-t" x={s.x + 18} y="290">{s.name}</text>
+			<text class="sm-m" x={s.x + 18} y="312">{s.shape}</text>
+			{s.roles.map((r, i) => (
+				<g>
+					<rect class="d-box" x={s.x + 16 + (i % 2) * 160} y={328 + Math.floor(i / 2) * 60} width="152" height="48" rx="10"/>
+					<text class="sm-t" x={s.x + 92 + (i % 2) * 160} y={358 + Math.floor(i / 2) * 60} text-anchor="middle">{r}</text>
+				</g>
+			))}
+			{s.roles.length === 0 && (
+				<g>
+					<rect class="d-box" x={s.x + 16} y="328" width="312" height="108" rx="10"/>
+					<text class="sm-t" x={s.x + 172} y="378" text-anchor="middle">One image</text>
+					<text class="sm-s" x={s.x + 172} y="402" text-anchor="middle">api, broker, worker and querier together</text>
+				</g>
+			)}
+			<path class="d-arrow amb" d={`M${s.x + 172} 464 V518`} marker-end="url(#ahw)"/>
+			<rect class="d-amb" x={s.x + 52} y="520" width="240" height="72" rx="10"/>
+			<text class="sm-t" x={s.x + 172} y="551" text-anchor="middle">{s.bucket}</text>
+			<text class="sm-s" x={s.x + 172} y="574" text-anchor="middle">{s.store}</text>
+		</g>
+	))}
+</svg>

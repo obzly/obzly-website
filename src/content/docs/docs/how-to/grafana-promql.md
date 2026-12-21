@@ -116,6 +116,9 @@ Things to know:
 - **Metric types** come from the request's metadata when present. Otherwise names ending in
   `_total`, `_count`, `_sum` or `_bucket` are treated as counters and everything else as gauges.
 
+For the full setup, with filtering and error codes, see
+[Send Prometheus metrics with remote write](/docs/how-to/prometheus-remote-write/).
+
 OTLP metrics go to `/v1/metrics` instead. See [Data sources](/docs/reference/data-sources/#custom-otlp).
 
 ## Rollups
@@ -183,6 +186,7 @@ described [above](#add-obzly-as-a-grafana-datasource) instead of importing it.
 
 ## Related
 
+- [Build a dashboard](/docs/how-to/dashboards/) in Obzly itself.
 - [Kubernetes logs & metrics](/docs/how-to/kubernetes-otel-collector/) sends node and pod
   metrics.
 - [Alerts & notifications](/docs/how-to/alerts/) evaluates PromQL rules.

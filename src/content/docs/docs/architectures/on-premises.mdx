@@ -1,0 +1,182 @@
+---
+title: Obzly on-premises, reference architecture
+description: Run highly available Obzly in your own data centre on Kubernetes with MinIO and Postgres. Hardware sizes, rack spreading, air-gapped notes and Helm values.
+---
+
+{/* Source: obzly/deploy/helm/obzly/values.yaml, obzly/deploy/helm/obzly/templates/broker.yaml, obzly/deploy/docker/docker-compose.ha.yml.example, obzly/docs/configuration.md, obzly/docs/runbooks/dr.md, obzly/docs/runbooks/backup-restore.md, obzly/SECURITY.md */}
+
+import ReferenceArch from '../../../../components/diagrams/ReferenceArch.astro';
+import { onPremises } from '../../../../data/architectures';
+
+One Obzly Site on your own Kubernetes cluster, spread over three racks or rooms, with an
+S3-compatible object store and a Postgres pair you run. Nothing leaves your network.
+
+<ReferenceArch id="arch-onprem" diagram={onPremises} />
+
+If you have one machine and a short gap in data is acceptable, you don't need this page. Use
+[Docker](/docs/deploy/docker/) or the chart's `single` mode.
+
+## Components and sizes
+
+From [System requirements](/docs/getting-started/requirements/#recommended).
+
+| Part | 100 GB per day | 1 TB per day |
+| --- | --- | --- |
+| `api` | 2 × 4 vCPU, 16 GiB | 4 × 4 vCPU, 16 GiB |
+| `worker` | 1 × 2 vCPU, 8 GiB | 1 × 4 vCPU, 16 GiB |
+| `querier` | In `api`, or 1 × 4 vCPU, 16 GiB | 2 × 4 vCPU, 16 GiB |
+| `broker` | 3 × 1 vCPU, 4 GiB, 50 GiB volume each | 3 × 2 vCPU, 8 GiB, 50 GiB volume each |
+| Postgres | 2 vCPU, 8 GiB, primary and standby | 4 vCPU, 16 GiB, primary and standby |
+| Valkey | The chart's own pod | 2 vCPU, about 6 GiB |
+| Object storage, one year | 4.6 TB of data | 46 TB of data |
+
+At 1 TB per day the Obzly pods add up to 34 vCPU: 16 for `api`, 4 for the worker, 8 for the queriers
+and 6 for the brokers. Three hosts with 16 cores each hold that with a little room. If one host may
+fail while the rest carry the full load, use four or more.
+
+For the object store, size raw disk for its redundancy, not only for the data. With erasure coding
+that keeps 12 data blocks and 4 parity blocks, for example, 46 TB of data needs 46 × 16 / 12 = 61.3 TB
+of raw disk.
+
+## Helm values
+
+For 1 TB per day. For 100 GB, set `api.replicas: 2`, set `querier.replicas: 1` or
+`querier.enabled: false`, keep the chart's `broker.resources`, and keep `valkey.enabled: true`.
+
+```yaml title="values.yaml"
+mode: ha
+
+image:
+  # Your mirror, if the cluster can't reach ghcr.io.
+  repository: registry.harborline.example/obzly/obzly
+
+config:
+  objectStorageUrl: s3://obzly-segments?endpoint=https://minio.harborline.example&region=us-east-1&use_path_style=true&hostname_immutable=true
+  publicUrl: https://obzly.harborline.example
+  # The addresses your load balancer or ingress controller connects from.
+  trustedProxies: 10.60.0.0/24
+  extra:
+    # No outbound request to GitHub for the latest version.
+    UPDATE_CHECK: "false"
+    # Let alert webhooks reach receivers on your private network.
+    ALERT_EGRESS_ALLOWLIST: 10.60.8.0/24
+
+secrets:
+  # Keys: DATABASE_DSN, NATS_TOKEN, QUERIER_TOKEN, VALKEY_PASSWORD,
+  # AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY (the object store's key)
+  existingSecret: obzly-secrets
+
+ingress:
+  enabled: true
+  className: internal
+  hosts:
+    - host: obzly.harborline.example
+  tls:
+    - secretName: obzly-tls
+      hosts: [obzly.harborline.example]
+
+api:
+  replicas: 4
+  resources:
+    requests: {cpu: "3", memory: 12Gi}
+    limits: {cpu: "4", memory: 14Gi}
+
+worker:
+  replicas: 1
+  resources:
+    requests: {cpu: "3", memory: 12Gi}
+    limits: {cpu: "4", memory: 12Gi}
+
+querier:
+  replicas: 2
+  resources:
+    requests: {cpu: "3", memory: 12Gi}
+    limits: {cpu: "4", memory: 14Gi}
+
+broker:
+  replicas: 3
+  zoneSpread: true
+  storage:
+    size: 50Gi
+    storageClass: local-ssd
+  resources:
+    requests: {cpu: 1500m, memory: 4Gi}
+    limits: {memory: 6Gi}
+
+valkey:
+  enabled: false
+  external:
+    host: valkey.harborline.example
+    port: 6379
+    ssl: true
+```
+
+Replace the class names (`internal`, `local-ssd`) with your own.
+
+## Racks as zones
+
+`broker.zoneSpread` puts each broker on nodes with a different `topology.kubernetes.io/zone` label,
+and won't schedule one on a node without the label. Label your nodes by rack, room or power feed,
+whichever fails as a unit:
+
+```bash
+kubectl label node node-01 topology.kubernetes.io/zone=rack-1
+kubectl label node node-02 topology.kubernetes.io/zone=rack-2
+kubectl label node node-03 topology.kubernetes.io/zone=rack-3
+```
+
+With no such boundary, set `broker.zoneSpread: false`. `broker.hostSpread` still keeps the brokers
+on different nodes.
+
+## Storage and identity
+
+- **Brokers** want fast local disks. Each batch is held by at least two of the three brokers
+  before it is acknowledged, so disk latency shows up in ingest latency. With volumes tied to a node,
+  losing the node loses that copy; the other two brokers rebuild it on the replacement.
+- **The object store** signs in with a static access key from the Secret. Limit the key to the one
+  bucket: list it, and get, put, tag and delete objects. Turn on versioning, and expire noncurrent
+  versions after 14 days or longer than you keep Postgres backups.
+- **Keep the object store and Postgres off the disks and hosts the brokers use**, so one failure
+  doesn't take several copies.
+- **Postgres** needs a standby and continuous WAL archiving. Set `archive_timeout = 60s` so that even
+  a quiet database ships its log every minute. pgBackRest, WAL-G and CloudNativePG all work; see
+  [Backup and restore](/docs/operations/backup-restore/).
+
+## Network
+
+The [port table](/docs/architectures/#network-ports) is the same on every platform. In your own
+network:
+
+- **Read timeout of 180 seconds** on every proxy in the path. NGINX, for example, closes a quiet
+  upstream connection after
+  [60 seconds by default](https://nginx.org/en/docs/http/ngx_http_proxy_module.html), and buffers
+  responses. Raise `proxy_read_timeout`, and turn `proxy_buffering` off so Live Tail streams.
+- **Real client addresses.** Set `config.trustedProxies` to the addresses the proxy connects from.
+- **Network policies** need a CNI that enforces them, such as Calico or Cilium.
+- **Webhooks** to private addresses are refused unless you list them in `ALERT_EGRESS_ALLOWLIST`.
+
+## Without internet access
+
+- Copy `ghcr.io/obzly/obzly`, the Valkey image and, if you use it, `ghcr.io/obzly/obzly-probe` to
+  your registry. [Verify the signature](/docs/best-practices/security-hardening/#verify-what-you-install)
+  before you copy, and set `image.repository`, `valkey.image` and `imagePullSecrets`.
+- Take the chart from the same release tag of the repository.
+- `UPDATE_CHECK: "false"` stops the only version check.
+- Alerts need somewhere to go. An SMTP relay or a webhook receiver inside your network both work.
+
+## What fails and what happens
+
+| Failure | What happens | What to do |
+| --- | --- | --- |
+| A host or rack | Two brokers keep a quorum, other `api` pods serve, failed query fragments are retried | Repair the host. A broker with a lost local volume copies its data from the others |
+| Two brokers, or their disks | Ingest stops. Batches not yet in Parquet are at risk | Bring the pods back with their volumes |
+| The object store | Batches stay in the brokers until their upload succeeds, for about an hour of ingest. Old data can't be read | Restore the store |
+| Postgres primary | Queries and sign-in fail until your failover ends | Promote the standby, or restore to a point in time |
+| Valkey | Ingest continues; sign-in, Live Tail and leased background work wait | Restart it. It needs no restore |
+| The data centre | The Site is down | Rebuild elsewhere from off-site copies of Postgres and the bucket. For independent locations, run [one Site in each](/docs/architectures/multi-region/) |
+
+## Related
+
+- [Reference architectures](/docs/architectures/): the common layout and the full failure table
+- [Helm chart](/docs/deploy/helm/)
+- [Security hardening](/docs/best-practices/security-hardening/)

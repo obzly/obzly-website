@@ -1,0 +1,243 @@
+---
+title: Obzly on AWS EKS, reference architecture
+description: Run highly available Obzly on Amazon EKS with S3, RDS and ElastiCache. Sizes for 100 GB and 1 TB per day, IAM policy, ALB timeout and Helm values.
+---
+
+{/* Source: obzly/ARCHITECTURE.md, obzly/deploy/helm/obzly/values.yaml, obzly/deploy/helm/obzly/README.md, obzly/deploy/kubernetes/eks, obzly/docs/runbooks/dr.md, obzly/docs/runbooks/backup-restore.md */}
+
+import ReferenceArch from '../../../../components/diagrams/ReferenceArch.astro';
+import { awsEks } from '../../../../data/architectures';
+
+One Obzly Site on Amazon EKS across three Availability Zones, with S3 for telemetry, RDS for the
+catalog and ElastiCache for caches and leases. This is the platform the project documents best: the
+[EKS manifests](/docs/deploy/kubernetes-eks/) are kept in the same repository, and the Helm chart
+renders the same pods.
+
+<ReferenceArch id="arch-eks" diagram={awsEks} />
+
+## Components and sizes
+
+Instance types are the Graviton types with the CPU and memory from
+[System requirements](/docs/getting-started/requirements/#recommended). Images are published for
+`arm64` and `amd64`, so x86 types work too.
+
+| Part | AWS service | 100 GB per day | 1 TB per day |
+| --- | --- | --- | --- |
+| `api` | EKS | 2 × 4 vCPU, 16 GiB (`m7g.xlarge`) | 4 × 4 vCPU, 16 GiB (`m7g.xlarge`) |
+| `worker` | EKS | 1 × 2 vCPU, 8 GiB (`m7g.large`) | 1 × 4 vCPU, 16 GiB (`m7g.xlarge`) |
+| `querier` | EKS | In `api`, or 1 × 4 vCPU, 16 GiB (`m7g.xlarge`) | 2 × 4 vCPU, 16 GiB (`m7g.xlarge`) |
+| `broker` | EKS, on-demand | 3 × 1 vCPU, 4 GiB, 50 GiB gp3 each | 3 × 2 vCPU, 8 GiB (`m7g.large`), 50 GiB gp3 each |
+| Postgres | RDS for PostgreSQL, Multi-AZ | 2 vCPU, 8 GiB (`db.m7g.large`) | 4 vCPU, 16 GiB (`db.m7g.xlarge`) |
+| Valkey | ElastiCache for Valkey | The chart's own pod | 2 vCPU, about 6 GiB (`cache.m7g.large`) |
+| Object storage, one year | S3 | 4.6 TB | 46 TB |
+
+A broker requests one full vCPU, which a 1 vCPU node can't give it. At 100 GB per day, put the
+brokers on `m7g.large` nodes and share them with other pods.
+
+See [Cost on AWS](/docs/cost/aws/) for what this adds up to.
+
+## Helm values
+
+For 1 TB per day. For 100 GB, set `api.replicas: 2`, set `querier.replicas: 1` or
+`querier.enabled: false`, keep the chart's `broker.resources`, and keep `valkey.enabled: true`.
+
+```yaml title="values.yaml"
+mode: ha
+
+config:
+  objectStorageUrl: s3://harborline-obzly?region=eu-west-1
+  publicUrl: https://obzly.harborline.example
+  # The subnets the load balancer runs in, so client IPs are real.
+  trustedProxies: 10.20.0.0/16
+
+serviceAccount:
+  annotations:
+    eks.amazonaws.com/role-arn: arn:aws:iam::111122223333:role/obzly-s3
+
+secrets:
+  # Keys: DATABASE_DSN, NATS_TOKEN, QUERIER_TOKEN, VALKEY_PASSWORD
+  existingSecret: obzly-secrets
+
+ingress:
+  enabled: true
+  className: alb
+  annotations:
+    alb.ingress.kubernetes.io/scheme: internal
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTPS": 443}]'
+    alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:eu-west-1:111122223333:certificate/EXAMPLE
+    alb.ingress.kubernetes.io/healthcheck-path: /api/v1/system/ready
+    alb.ingress.kubernetes.io/load-balancer-attributes: idle_timeout.timeout_seconds=180
+  hosts:
+    - host: obzly.harborline.example
+
+api:
+  replicas: 4
+  resources:
+    requests: {cpu: "3", memory: 12Gi}
+    limits: {cpu: "4", memory: 14Gi}
+  affinity:
+    podAntiAffinity:
+      preferredDuringSchedulingIgnoredDuringExecution:
+        - weight: 100
+          podAffinityTerm:
+            topologyKey: topology.kubernetes.io/zone
+            labelSelector:
+              matchLabels:
+                app.kubernetes.io/component: api
+
+worker:
+  replicas: 1
+  resources:
+    requests: {cpu: "3", memory: 13Gi}
+    limits: {cpu: "4", memory: 13Gi}
+
+querier:
+  replicas: 2
+  resources:
+    requests: {cpu: "3", memory: 12Gi}
+    limits: {cpu: "4", memory: 14Gi}
+
+broker:
+  replicas: 3
+  nodeSelector:
+    karpenter.sh/capacity-type: on-demand
+  storage:
+    size: 50Gi
+    storageClass: gp3
+  resources:
+    requests: {cpu: 1500m, memory: 4Gi}
+    limits: {memory: 6Gi}
+
+valkey:
+  enabled: false
+  external:
+    host: obzly-cache.harborline.example
+    port: 6379
+    ssl: true
+```
+
+With EKS managed node groups instead of Karpenter, the on-demand label is
+`eks.amazonaws.com/capacityType: ON_DEMAND`.
+
+```bash
+kubectl create namespace obzly
+helm install obzly deploy/helm/obzly -n obzly -f values.yaml
+```
+
+[Helm chart](/docs/deploy/helm/) covers the first sign-in.
+
+## Object storage and identity
+
+Pods get S3 access from an IAM role, so there is no access key to store or rotate. Attach this
+policy to the role:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": "s3:ListBucket",
+      "Resource": "arn:aws:s3:::harborline-obzly"
+    },
+    {
+      "Effect": "Allow",
+      "Action": [
+        "s3:PutObject",
+        "s3:PutObjectTagging",
+        "s3:GetObject",
+        "s3:DeleteObject"
+      ],
+      "Resource": "arn:aws:s3:::harborline-obzly/*"
+    }
+  ]
+}
+```
+
+`s3:PutObjectTagging` is needed because every upload carries tags for lifecycle rules. If the bucket
+encrypts with your own KMS key, the role also needs `kms:GenerateDataKey` and `kms:Decrypt` on that
+key ([Amazon S3 docs](https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingKMSEncryption.html)).
+
+There are two ways to hand the role to the pods:
+
+- **IRSA**: set `serviceAccount.annotations` as above. The role's trust policy names your cluster's
+  OIDC provider and the service account `obzly/obzly`.
+- **EKS Pod Identity**: leave the annotation out, install the
+  [Pod Identity Agent](https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html), and
+  associate the role with the service account `obzly` in the namespace `obzly`. It isn't available
+  on Fargate.
+
+Brokers run as a separate service account, `obzly-broker`, with no role. To give queriers read
+access only, set `serviceAccount.perTier: true` and annotate each tier under
+`serviceAccount.tierAnnotations`.
+
+On the bucket:
+
+- Create it first. Obzly never creates a bucket.
+- Block public access and turn on **versioning**. Expire noncurrent versions after 14 days, or
+  longer than your Postgres backups are kept. A restored catalog may name files that compaction has
+  since replaced.
+- Add an S3 [gateway endpoint](https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-s3.html)
+  to the VPC. It has no additional charge and keeps S3 traffic off the NAT gateway.
+
+## Network
+
+| Path | Port | Allow |
+| --- | --- | --- |
+| Users and collectors to the ALB | `443` | Your networks |
+| ALB to `api` pods | `4005` | The ALB's security group |
+| Pods to RDS | `5432` | The cluster's security group |
+| Pods to ElastiCache | `6379` | The cluster's security group |
+| Pods to S3 | `443` | The S3 prefix list, through the gateway endpoint |
+
+- **Idle timeout.** An ALB closes quiet connections after
+  [60 seconds by default](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-load-balancer-attributes.html).
+  The annotation above raises it to 180, so wide searches don't end in a `504`.
+- **OTLP.** The Ingress routes to port `4005`, so collectors outside the cluster use OTLP over HTTP
+  at `https://obzly.harborline.example`. Collectors in the cluster can use gRPC at
+  `obzly.obzly.svc:4317`.
+- **Network policies.** The chart creates policies for brokers, queriers and its own Valkey. They
+  only work if something enforces them: turn on
+  [network policies in the VPC CNI](https://docs.aws.amazon.com/eks/latest/userguide/cni-network-policy.html)
+  or run Calico or Cilium.
+
+## Node placement
+
+- **Brokers on on-demand nodes, one per zone.** They hold batches that you have been told are
+  accepted. The chart spreads them over zones and hosts and refuses to put two in one place. EBS
+  volumes stay in one zone, so keep room for a replacement node in every zone.
+- **Queriers and the worker can run on Spot.** Losing one loses no data.
+- **Keep about a third of the `api` pods on on-demand nodes**, so that one wave of reclaims can't
+  take them all.
+
+[Spot and on-demand nodes](/docs/getting-started/requirements/#spot-and-on-demand-nodes) gives the
+reason for each tier.
+
+## What fails and what happens
+
+| Failure | What happens | What to do |
+| --- | --- | --- |
+| A Spot node is reclaimed | Pods drain and restart elsewhere. Queries are retried on another querier | Nothing |
+| An Availability Zone | Two brokers keep a quorum, `api` pods in the other zones serve, and RDS fails over to its standby | Nothing, if the other zones have capacity |
+| Two brokers, or their volumes | Ingest stops. Batches not yet in Parquet are at risk | Bring the pods back with their volumes |
+| RDS primary | Queries and sign-in fail until Multi-AZ failover ends | Nothing. For a bad write, use [point-in-time recovery](/docs/operations/backup-restore/) |
+| ElastiCache | Ingest continues; sign-in, Live Tail and leased background work wait | Replace the node. It needs no restore |
+| S3 or the role's permissions | Batches stay in the brokers until their upload succeeds, for about an hour of ingest. Old data can't be read | Fix the policy; uploads resume |
+| The region | The Site is down | [Restore](/docs/operations/disaster-recovery/) Postgres from a cross-region copy and point at a replicated bucket |
+
+## What to check on AWS
+
+- RDS automated backups kept for at least 7 days, with a copy in a second region if you need to
+  survive losing one.
+- `max_connections` on RDS above 20 for each `api`, `worker` and `querier` pod, plus the extra pods
+  of a rolling update.
+- S3 lifecycle rules may move old data only to classes that read at once, such as Standard-IA or
+  Glacier Instant Retrieval. See
+  [Retention and sampling](/docs/best-practices/retention-and-sampling/#move-old-data-to-a-cheaper-class).
+
+## Related
+
+- [Kubernetes on EKS](/docs/deploy/kubernetes-eks/): the same shape as plain manifests
+- [Production checklist](/docs/best-practices/production-checklist/)
+- [Multi-region](/docs/architectures/multi-region/): several of these behind one sign-in
