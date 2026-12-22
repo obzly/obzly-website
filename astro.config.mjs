@@ -8,6 +8,10 @@ const GITHUB = 'https://github.com/obzly/obzly';
 // https://astro.build/config
 export default defineConfig({
 	site: 'https://obzly.com',
+	redirects: {
+		// The app links here from Project settings (quotas) and Obzly settings (Access policy).
+		'/settings': '/docs/how-to/retention-and-sampling/#set-quotas-and-rate-limits',
+	},
 	integrations: [
 		starlight({
 			title: 'Obzly',

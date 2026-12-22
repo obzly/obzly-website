@@ -89,6 +89,9 @@ to drop errors.
 
 ## Set quotas and rate limits
 
+Looking for the **Access policy** in **Obzly settings**? See
+[Manage users, roles and API keys](/docs/how-to/users-roles-api-keys/).
+
 Under **Rate limiting & quotas**:
 
 | Setting | New project | At the limit |
