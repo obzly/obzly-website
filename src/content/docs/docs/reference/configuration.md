@@ -63,8 +63,29 @@ the last 30 seconds come from its memory, and workers keep the shards they hold.
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `OBJECT_STORAGE_URL` | empty (local disk only) | `s3://bucket?region=...`. Only S3 and S3-compatible stores work: there is no driver for `gs://` or `azblob://`. For MinIO: `s3://bucket?endpoint=http://minio:9000&region=us-east-1&use_path_style=true&disable_https=true&hostname_immutable=true`. **Required for the HA shape**, because replicas read segments other replicas wrote. Credentials come from the cloud SDK chain (IRSA, `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`) |
+| `OBJECT_STORAGE_URL` | empty (local disk only) | `s3://bucket?region=...`, `gs://bucket` (Google Cloud Storage) or `azblob://container?storage_account=account` (Azure Blob). For MinIO: `s3://bucket?endpoint=http://minio:9000&region=us-east-1&use_path_style=true&disable_https=true&hostname_immutable=true`. Any other scheme stops the process at start. `gs://` and `azblob://` need v1.3.6. **Required for the HA shape**, because replicas read segments other replicas wrote |
 | `COLD_CACHE_MAX_SIZE_MB` | `20000` | Local cache of segments downloaded back from object storage. Least recently used segments are evicted first. From v1.3.3 it takes at most 70% of its volume, and a download that would leave less than 10% free evicts older files first |
+
+Credentials come from each cloud's own SDK, so you need no key where the platform gives the process an
+identity:
+
+| Storage | Without keys | With keys |
+| --- | --- | --- |
+| S3, MinIO | IRSA, EKS Pod Identity, the instance role | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` |
+| Google Cloud Storage | GKE Workload Identity, the VM's service account | `GOOGLE_APPLICATION_CREDENTIALS`: the path of a mounted key file |
+| Azure Blob | AKS workload identity, or a managed identity (`AZURE_CLIENT_ID` picks a user-assigned one) | `AZURE_STORAGE_ACCOUNT` with `AZURE_STORAGE_KEY`; or `AZURE_STORAGE_CONNECTION_STRING`; or `AZURE_STORAGE_SAS_TOKEN` |
+
+Before you use a bucket or container:
+
+- **Create it.** Obzly never creates one. Changing the address later doesn't move what is stored.
+- **Soft delete**: compaction rewrites and deletes objects all day. New Cloud Storage buckets, and
+  storage accounts created in the Azure portal, keep deleted data for 7 days and bill for it. Either
+  use that window for [restores](/docs/operations/backup-restore/#object-storage), or turn it off.
+- **Storage class**: keep new objects in Standard (Azure: Hot). The colder classes charge for reads and
+  early deletion.
+- **Azure**: use a general-purpose v2 account without hierarchical namespace.
+- **Lifecycle rules** can match the key's prefix on every store:
+  `<stream>/<project>/<yyyy>/<mm>/<dd>/`. The `obzly-*` object tags exist on S3 only.
 
 ## Ingest buffer (JetStream) and brokers
 

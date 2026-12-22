@@ -5,8 +5,8 @@ import { HEADLINE } from '../../data/cost';
 const usd = (n: number) => `$${n.toLocaleString('en-US')}`;
 const clouds = [
 	{ key: 'aws', name: 'AWS', stack: 'EKS · RDS · S3', href: '/docs/cost/aws/' },
-	{ key: 'azure', name: 'Azure', stack: 'AKS · PostgreSQL · S3-compatible store', href: '/docs/cost/azure/' },
-	{ key: 'gcp', name: 'Google Cloud', stack: 'GKE · Cloud SQL · S3-compatible store', href: '/docs/cost/google-cloud/' },
+	{ key: 'azure', name: 'Azure', stack: 'AKS · PostgreSQL · Blob Storage', href: '/docs/cost/azure/' },
+	{ key: 'gcp', name: 'Google Cloud', stack: 'GKE · Cloud SQL · Cloud Storage', href: '/docs/cost/google-cloud/' },
 ] as const;
 const sizes = [
 	{ key: 'starter', name: 'Starter', note: '5 GB/day' },
@@ -27,4 +27,4 @@ const sizes = [
 		</a>
 	))}
 </div>
-<p class="fine">Estimates for infrastructure only, at on-demand list prices with 30 days of retention. On Azure and Google Cloud, HA and Large include an S3-compatible store you run yourself. Each guide shows every line and its assumptions.</p>
+<p class="fine">Estimates for infrastructure only, at on-demand list prices with 30 days of retention. Each guide shows every line and its assumptions.</p>

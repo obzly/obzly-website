@@ -53,6 +53,9 @@ Postgres backup retention (for example 14 days). Compaction deletes its inputs o
 output is cataloged; a catalog restored to before that merge needs those inputs back. For regional
 DR, add cross-region replication. Lifecycle rules by upload tag or date prefix are unaffected.
 
+On Google Cloud Storage and Azure Blob, versioning or soft delete with the same window does this. After a
+restore, undelete the objects before you run `reconcile`.
+
 ## Key material
 
 The master key encrypts and signs everything else. It is in the `master_keys` table (one active
@@ -88,6 +91,11 @@ database. So:
    /app/main reconcile                                            # report only
    /app/main reconcile --apply --adopt-since 2026-10-06T11:00:00Z # repair; use your restore point
    ```
+
+   From v1.3.6 it stops without changing anything when the bucket doesn't exist or can't be listed.
+   `--apply` also stops when more than half of the segments are missing, which usually means that
+   `OBJECT_STORAGE_URL` names the wrong bucket. Check it, and add `--force` only if the files really
+   are gone. Before v1.3.6, `--apply` on a wrong bucket marks live data as lost: read the report first.
 
 5. **Start `api` and `querier`.** Check the upgrade status in **Obzly settings → Updates** (expand
    the deployment): schema up to date, no backlog blockers.

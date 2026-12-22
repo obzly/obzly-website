@@ -8,18 +8,15 @@ description: What self-hosted Obzly costs a month on Google Kubernetes Engine at
 import BillTable from '../../../../components/cost/BillTable.astro';
 import NodePrices from '../../../../components/cost/NodePrices.astro';
 import OptionsTable from '../../../../components/cost/OptionsTable.astro';
-import { CHECKED, HEADLINE, STORE_FILL, VERSION_DAYS, count, part, percent, storeDiskGib, total, usd } from '../../../../data/cost';
+import { CHECKED, HEADLINE, colderClassSaving, count, part, percent, storedGb, total, usd } from '../../../../data/cost';
 
 In `us-central1`, Obzly costs about **{usd(HEADLINE.gcp.starter)} a month** at 5 GB a day on one VM,
 **{usd(HEADLINE.gcp.ha)}** at 100 GB a day on a regional GKE cluster, and **{usd(HEADLINE.gcp.large)}** at 1 TB a day. These are
 Google Cloud list prices read on {CHECKED}, with 30 days' retention and on-demand x86 nodes. The
 sizes, method and assumptions are on [What it costs to run Obzly](/docs/cost/).
 
-:::caution[These bills include an object store you run]
-Obzly v1.3.5 has no driver for Google Cloud Storage. The two cluster sizes use an S3-compatible store on
-Hyperdisk instead. With a native driver, the same Large Site would cost about {usd(total('gcp', 'large', { store: 'bucket' }))}. Cloud Storage's
-S3-compatible API is untested with Obzly: see [Obzly on Google GKE](/docs/architectures/google-gke/#object-storage).
-:::
+The telemetry is in a regional Cloud Storage bucket, Standard class. That needs Obzly v1.3.6 or later.
+See [Obzly on Google GKE](/docs/architectures/google-gke/#object-storage).
 
 Each unit price links to the Google page it came from. Google lists storage by the GiB-hour: multiply by
 730 for a month.
@@ -86,14 +83,18 @@ and set it in `broker.storage.storageClass`.
 GKE charges $0.10 an hour for each cluster. Its monthly free credit covers zonal and Autopilot clusters,
 not a regional Standard one like this, so the bill has the full fee.
 
-### The object store
+### Cloud Storage
 
-The Large Site's store needs {count(storeDiskGib('large', 30))} GiB of disk for 30 days and {count(storeDiskGib('large', 365))} GiB for 1 year. That
-covers the data, parity, {VERSION_DAYS} days of old versions, and disks no more than {percent(STORE_FILL, 1)} full.
-
-- **Retention is the biggest lever.** Set it per project and signal, and shorten old versions if your
-  recovery plan allows.
-- **An S3-compatible store you already run** replaces these lines, if it is close to the cluster.
+- **Old data can go to Nearline.** With 1 year kept at 1 TB a day, {count((storedGb('large', 365) - storedGb('large', 30)) / 1000)} TB is older than 30 days. Nearline
+  takes {usd(colderClassSaving('gcp', 'large', 365, 30))} a month off storage, before retrieval fees and dearer requests. See
+  [the rule](/docs/best-practices/retention-and-sampling/#google-cloud-storage).
+- **Check soft delete.** New buckets
+  [keep deleted objects for 7 days](https://docs.cloud.google.com/storage/docs/soft-delete) and bill for
+  them. Compaction deletes objects all day. If you use versioning, turn soft delete off.
+- **Use a bucket in the cluster's region**, so reads and writes don't leave it.
+- **Telemetry doesn't go through NAT.** Cloud NAT turns on
+  [Private Google Access](https://docs.cloud.google.com/nat/docs/nat-product-interactions) for the
+  subnets it serves, so there is nothing to set up.
 
 ## Questions
 

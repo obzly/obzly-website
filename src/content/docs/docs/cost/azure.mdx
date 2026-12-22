@@ -8,18 +8,15 @@ description: What self-hosted Obzly costs a month on Azure Kubernetes Service at
 import BillTable from '../../../../components/cost/BillTable.astro';
 import NodePrices from '../../../../components/cost/NodePrices.astro';
 import OptionsTable from '../../../../components/cost/OptionsTable.astro';
-import { CHECKED, CLOUDS, HEADLINE, HOURS, VERSION_DAYS, STORE_FILL, count, percent, storeDiskGib, total, usd } from '../../../../data/cost';
+import { CHECKED, CLOUDS, HEADLINE, HOURS, colderClassSaving, count, storedGb, usd } from '../../../../data/cost';
 
 In East US, Obzly costs about **{usd(HEADLINE.azure.starter)} a month** at 5 GB a day on one VM, **{usd(HEADLINE.azure.ha)}** at
 100 GB a day on a three-zone AKS cluster, and **{usd(HEADLINE.azure.large)}** at 1 TB a day. These are Azure list
 prices read on {CHECKED}, with 30 days' retention and on-demand x86 nodes. The sizes, method and
 assumptions are on [What it costs to run Obzly](/docs/cost/).
 
-:::caution[These bills include an object store you run]
-Obzly v1.3.5 can't write to Azure Blob Storage, because it has no driver for it. The two cluster sizes
-use an S3-compatible store on Azure disks instead. With a native driver, the same Large Site would cost about
-{usd(total('azure', 'large', { store: 'bucket' }))}. See [Obzly on Azure AKS](/docs/architectures/azure-aks/#object-storage).
-:::
+The telemetry is in Azure Blob Storage, hot tier, with zone-redundant storage (ZRS). That needs Obzly
+v1.3.6 or later. See [Obzly on Azure AKS](/docs/architectures/azure-aks/#object-storage).
 
 Each unit price links to its source, in most cases a query to the
 [Azure Retail Prices API](https://learn.microsoft.com/en-us/rest/api/cost-management/retail-prices/azure-retail-prices),
@@ -81,23 +78,22 @@ That leaves nodes as the largest part of the bill, so buy those well first.
   three zones.
 - **Node disks are billed by tier.** A 130 GiB disk costs the same as a 256 GiB one.
 
-### The object store
+### Blob Storage
 
-The Large Site's store needs {count(storeDiskGib('large', 30))} GiB of disk for 30 days and {count(storeDiskGib('large', 365))} GiB for 1 year. That
-covers the data, parity, {VERSION_DAYS} days of old versions, and disks no more than {percent(STORE_FILL, 1)} full.
-
-- **Retention is the biggest lever.** Set it per project and signal, and shorten old versions if your
-  recovery plan allows.
-- **Slower disks cost less.** These bills use Premium SSD v2. Test your searches before you move the
-  store to a cheaper type.
-- **An S3-compatible store you already run** replaces these lines, if it is close to the cluster.
+- **Old data can go to the cool tier.** With 1 year kept at 1 TB a day, {count((storedGb('large', 365) - storedGb('large', 30)) / 1000)} TB is older than 30 days. Cool
+  takes {usd(colderClassSaving('azure', 'large', 365, 30))} a month off storage, before retrieval at $0.01 a GB and dearer requests. See
+  [the rule](/docs/best-practices/retention-and-sampling/#azure-blob-storage). Never use the archive tier: Obzly can't read it.
+- **Check soft delete.** Accounts created in the portal keep deleted blobs for 7 days and bill for
+  them. Compaction deletes blobs all day. If you use versioning, turn blob soft delete off.
+- **Locally redundant storage costs less**, but it doesn't survive losing a zone.
 
 ### NAT Gateway
 
 One StandardV2 gateway spans the zones and
 [costs the same as Standard](https://learn.microsoft.com/en-us/azure/nat-gateway/nat-overview), so there
-is no need for one in each zone. Keep the object store inside the virtual network, so telemetry doesn't
-go through NAT at {`$${CLOUDS.azure.prices.natData.usd}`} a GB.
+is no need for one in each zone. Give the node subnet a
+[service endpoint](https://learn.microsoft.com/en-us/azure/virtual-network/virtual-network-service-endpoints-overview)
+for `Microsoft.Storage`, which has no extra charge. Without one, telemetry goes through NAT at {`$${CLOUDS.azure.prices.natData.usd}`} a GB.
 
 ### AKS tier
 
@@ -113,7 +109,7 @@ Otherwise run Valkey on its own on-demand node.
 
 ### Does Obzly need Azure Files or a shared disk?
 
-No. Replicas share data through the S3-compatible store. Only the store and the brokers have volumes.
+No. Replicas share data through Blob Storage. Only the brokers have volumes.
 
 ### Can I run it without AKS?
 

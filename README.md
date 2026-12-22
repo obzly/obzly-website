@@ -80,8 +80,8 @@ update the page here.
 | `reference/log-query-api` | `backend/internal/features/logs/querying/readme.md` |
 | `reference/data-sources` | `frontend/src/features/projects/ui/dataSources/` |
 | `architectures/aws-eks` | `ARCHITECTURE.md`, `deploy/helm/obzly/values.yaml`, `deploy/helm/obzly/README.md`, `deploy/kubernetes/`, `docs/runbooks/dr.md`, `docs/runbooks/backup-restore.md` |
-| `architectures/azure-aks` | `backend/cmd/main.go`, `backend/go.mod`, `deploy/helm/obzly/values.yaml`, `deploy/helm/obzly/templates/_helpers.tpl`, `docs/configuration.md`, `docs/runbooks/dr.md`, `docs/runbooks/backup-restore.md` |
-| `architectures/google-gke` | `backend/cmd/main.go`, `backend/go.mod`, `deploy/helm/obzly/values.yaml`, `deploy/helm/obzly/templates/service.yaml`, `docs/configuration.md`, `docs/releases/v1.2.4.md`, `docs/runbooks/dr.md` |
+| `architectures/azure-aks` | `backend/cmd/main.go`, `backend/go.mod`, `deploy/helm/obzly/values.yaml`, `deploy/helm/obzly/templates/_helpers.tpl`, `deploy/helm/obzly/README.md`, `docs/configuration.md`, `docs/runbooks/dr.md`, `docs/runbooks/backup-restore.md` |
+| `architectures/google-gke` | `backend/cmd/main.go`, `backend/go.mod`, `deploy/helm/obzly/values.yaml`, `deploy/helm/obzly/templates/service.yaml`, `deploy/helm/obzly/README.md`, `docs/configuration.md`, `docs/releases/v1.2.4.md`, `docs/runbooks/dr.md` |
 | `architectures` | `ARCHITECTURE.md`, `docs/runbooks/dr.md`, `docs/configuration.md`, `deploy/helm/obzly/values.yaml`, `backend/cmd/main.go` |
 | `architectures/multi-region` | `ARCHITECTURE.md`, `docs/configuration.md`, `deploy/helm/obzly/values.yaml`, `docs/runbooks/dr.md`, `docs/runbooks/upgrade.md` |
 | `architectures/on-premises` | `deploy/helm/obzly/values.yaml`, `deploy/helm/obzly/templates/broker.yaml`, `deploy/docker/docker-compose.ha.yml.example`, `docs/configuration.md`, `docs/runbooks/dr.md`, `docs/runbooks/backup-restore.md`, `SECURITY.md` |

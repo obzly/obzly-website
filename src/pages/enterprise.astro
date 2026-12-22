@@ -12,7 +12,7 @@ const review: { area: string; rows: { q: string; a: string; link: [string, strin
 	{
 		area: 'Data residency',
 		rows: [
-			{ q: 'Where does telemetry live?', a: 'On your disks and in your object storage, as Parquet. No vendor receives it.', link: ['Architecture', '/architecture/#site'] },
+			{ q: 'Where does telemetry live?', a: 'On your disks and in your own S3, Google Cloud Storage, Azure Blob or MinIO, as Parquet. No vendor receives it.', link: ['Architecture', '/architecture/#site'] },
 			{ q: 'Can each region keep its own data?', a: 'Yes. Each Site has its own brokers, database and bucket. The control plane stores identities and policy, not telemetry.', link: ['Control plane and Sites', '/docs/deploy/multi-site/'] },
 			{ q: 'What does Obzly call out to?', a: 'It asks GitHub for the latest release with an anonymous request, and UPDATE_CHECK=false turns that off. Other calls go to services you configure.', link: ['Configuration', '/docs/reference/configuration/'] },
 		],

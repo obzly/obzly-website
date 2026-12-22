@@ -80,7 +80,7 @@ second can send 50,000 in total. Size the Site for the sum you allow, or allow l
   can remove the filter.
 - **Give their people project roles only.** A global admin role would show them every customer.
 - **Create their API keys in their project.** A key works in that project alone.
-- **Know what they share.** All projects of a Site use one bucket and one database. Objects carry an
+- **Know what they share.** All projects of a Site use one bucket and one database. On S3, objects carry an
   `obzly-project` tag, so you can report storage for each customer, but the bucket has one policy.
 - **Offer a Site as the higher tier.** A customer who needs their own encryption key, region, bucket or
   upgrade window needs a Site.

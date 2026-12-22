@@ -15,8 +15,8 @@ part fails.
 | Page | Use it when | Object storage | How far the project tests it |
 | --- | --- | --- | --- |
 | [AWS EKS](/docs/architectures/aws-eks/) | You run on AWS | Amazon S3, with an IAM role | The most complete path: manifests for EKS, IRSA and S3 permissions are documented and maintained |
-| [Azure AKS](/docs/architectures/azure-aks/) | You run on Azure | An S3-compatible store you run | The Helm chart is not specific to a cloud, but there are no AKS manifests |
-| [Google GKE](/docs/architectures/google-gke/) | You run on Google Cloud | An S3-compatible store you run | The Helm chart is not specific to a cloud, but there are no GKE manifests |
+| [Azure AKS](/docs/architectures/azure-aks/) | You run on Azure | Azure Blob Storage, with a managed identity | Storage and sign-in are tested on real AKS and Blob Storage. A full install on AKS isn't |
+| [Google GKE](/docs/architectures/google-gke/) | You run on Google Cloud | Google Cloud Storage, with Workload Identity Federation | Storage and sign-in are tested on real GKE and Cloud Storage. A full install on GKE isn't |
 | [On-premises](/docs/architectures/on-premises/) | You run your own Kubernetes | MinIO or another S3-compatible store | The Docker examples run against MinIO |
 | [Multi-region](/docs/architectures/multi-region/) | You have several regions, clusters or legal boundaries | One bucket per Site | Works with any of the above |
 
@@ -55,12 +55,8 @@ Kubernetes keeps part of each node for itself, so a pod can't request the whole 
 same size. The Helm values on these pages request a little less than the table, so that one large
 replica fits a node of that size.
 
-:::caution[Object storage on Azure and Google Cloud]
-Obzly v1.3.5 opens object storage through its S3 driver only. An `azblob://` or `gs://` address
-stops the process at start. Use an S3-compatible store there. The
-[Azure](/docs/architectures/azure-aks/#object-storage) and
-[Google Cloud](/docs/architectures/google-gke/#object-storage) pages have the details.
-:::
+Azure Blob Storage and Google Cloud Storage need Obzly v1.3.6 or later. Older releases stop at start with
+an `azblob://` or `gs://` address.
 
 ## Network ports
 

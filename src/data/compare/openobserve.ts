@@ -41,7 +41,7 @@ const page: ToolPage = {
 	rows: [
 		{ cap: 'License', obzly: 'Apache 2.0, every feature', a: 'AGPL-3.0', b: 'Commercial EULA; self-hosted free up to 50 GB/day', sources: [{ label: 'README', url: 'https://github.com/openobserve/openobserve/blob/main/README.md' }, { label: 'Downloads', url: 'https://openobserve.ai/downloads/' }] },
 		{ cap: 'What you run', obzly: 'One image in up to five roles, Postgres, Valkey', a: 'One binary; HA adds node roles, Postgres and NATS', b: 'Same, or nothing on OpenObserve Cloud', sources: [{ label: 'Architecture', url: 'https://openobserve.ai/docs/architecture/' }, { label: 'Downloads', url: 'https://openobserve.ai/downloads/' }] },
-		{ cap: 'Storage', obzly: 'ZSTD Parquet on S3 or an S3-compatible store such as MinIO', a: 'Parquet on local disk, S3, GCS, Azure Blob or MinIO', b: 'Same; Cloud Enterprise can use your own bucket', sources: [{ label: 'Architecture', url: 'https://openobserve.ai/docs/architecture/' }, { label: 'Pricing', url: 'https://openobserve.ai/pricing/' }] },
+		{ cap: 'Storage', obzly: 'ZSTD Parquet on S3, Google Cloud Storage, Azure Blob or MinIO', a: 'Parquet on local disk, S3, GCS, Azure Blob or MinIO', b: 'Same; Cloud Enterprise can use your own bucket', sources: [{ label: 'Architecture', url: 'https://openobserve.ai/docs/architecture/' }, { label: 'Pricing', url: 'https://openobserve.ai/pricing/' }] },
 		{ cap: 'OTLP in', obzly: 'Logs, metrics and traces, gRPC and HTTP', a: 'Logs, metrics, traces and profiles, gRPC and HTTP', b: 'Same', sources: [{ label: 'OTLP', url: 'https://openobserve.ai/docs/ingestion/logs/otlp/' }] },
 		{ cap: 'Query languages', obzly: 'Search bar and SQL for logs, PromQL, Jaeger API for traces', a: 'SQL for logs and traces; SQL or PromQL for metrics', b: 'Same', sources: [{ label: 'README', url: 'https://github.com/openobserve/openobserve/blob/main/README.md' }] },
 		{ cap: 'Prometheus', obzly: 'Remote-write ingest and a PromQL API', a: 'Remote write and PromQL', b: 'Same', sources: [{ label: 'Prometheus', url: 'https://openobserve.ai/docs/ingestion/metrics/prometheus/' }] },
@@ -75,7 +75,7 @@ const page: ToolPage = {
 	],
 	faq: [
 		{ q: 'Is Obzly a free alternative to OpenObserve?', a: "Obzly is Apache 2.0 with every feature included, and you pay only for the infrastructure you run it on. OpenObserve's open-source edition is free too, but SSO, custom roles and the audit trail are in Enterprise, which is free up to 50 GB a day." },
-		{ q: 'Do Obzly and OpenObserve store data the same way?', a: 'Closely. Both write Parquet to S3 or MinIO, and OpenObserve also supports Google Cloud Storage and Azure Blob. OpenObserve can also run as one binary with SQLite and local disk; Obzly always needs Postgres and Valkey.' },
+		{ q: 'Do Obzly and OpenObserve store data the same way?', a: 'Closely. Both write Parquet to S3, Google Cloud Storage, Azure Blob or MinIO. OpenObserve can also run as one binary with SQLite and local disk; Obzly always needs Postgres and Valkey.' },
 		{ q: 'Can I move OpenObserve dashboards to Obzly?', a: "Partly. Obzly imports OpenObserve dashboard JSON. Panels and layout come across, and you add each panel's query." },
 		{ q: 'What does OpenObserve have that Obzly lacks?', a: 'Real-user monitoring with session replay, profiles, scripted browser tests, SAML and LDAP in Enterprise, and a managed cloud.' },
 	],

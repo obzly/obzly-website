@@ -1,21 +1,16 @@
 ---
 title: Obzly on Google GKE, reference architecture
-description: Run highly available Obzly on Google Kubernetes Engine with Cloud SQL. Object storage options, sizes for 100 GB and 1 TB per day, timeouts and Helm values.
+description: Run highly available Obzly on Google Kubernetes Engine with Cloud SQL and Google Cloud Storage. Keyless access, sizes for 100 GB and 1 TB per day, timeouts and Helm values.
 ---
 
-{/* Source: obzly/backend/cmd/main.go, obzly/backend/go.mod, obzly/deploy/helm/obzly/values.yaml, obzly/deploy/helm/obzly/templates/service.yaml, obzly/docs/configuration.md, obzly/docs/releases/v1.2.4.md, obzly/docs/runbooks/dr.md */}
+{/* Source: obzly/backend/cmd/main.go, obzly/backend/go.mod, obzly/deploy/helm/obzly/values.yaml, obzly/deploy/helm/obzly/templates/service.yaml, obzly/deploy/helm/obzly/README.md, obzly/docs/configuration.md, obzly/docs/releases/v1.2.4.md, obzly/docs/runbooks/dr.md */}
 
 import ReferenceArch from '../../../../components/diagrams/ReferenceArch.astro';
 import { googleGke } from '../../../../data/architectures';
 
 One Obzly Site on a regional Google Kubernetes Engine cluster across three zones, with Cloud SQL for
-the catalog. As on Azure, object storage needs a decision first.
-
-:::caution[No native Cloud Storage driver]
-Obzly v1.3.5 opens object storage through its S3 driver only. A `gs://` address stops the process at
-start. Use an S3-compatible store, or test Cloud Storage's S3-compatible API yourself as
-[described below](#object-storage).
-:::
+the catalog and its telemetry in Google Cloud Storage. Pods sign in to storage with Workload Identity
+Federation, so there is no key to store. This needs Obzly v1.3.6 or later.
 
 <ReferenceArch id="arch-gke" diagram={googleGke} />
 
@@ -24,8 +19,9 @@ start. Use an S3-compatible store, or test Cloud Storage's S3-compatible API you
 | Part | Status |
 | --- | --- |
 | Helm chart on Kubernetes 1.23 or later | Maintained, and not tied to a cloud |
-| Object storage on MinIO | Used by the project's own Docker examples |
-| Cloud Storage through its S3-compatible API | Not verified against real Cloud Storage |
+| Google Cloud Storage | The project's storage tests ran against real Cloud Storage, and run on an emulator for every change |
+| Workload Identity Federation | Tested from a pod on GKE with the chart's service account |
+| A full Obzly install on GKE | Not tested by the project |
 | GKE-specific manifests | None. The project's plain manifests target EKS |
 | The Google Cloud settings on this page (Ingress, BackendConfig, Spot labels) | Taken from Google's documentation. The project doesn't test them |
 
@@ -44,42 +40,46 @@ with the CPU and memory shown.
 | `broker` | GKE, standard nodes | 3 × 1 vCPU, 4 GiB, 50 GiB disk each | 3 × 2 vCPU, 8 GiB, 50 GiB disk each |
 | Postgres | Cloud SQL for PostgreSQL, [regional availability](https://docs.cloud.google.com/sql/docs/postgres/high-availability) | 2 vCPU, 8 GiB | 4 vCPU, 16 GiB |
 | Valkey | The chart's own pod, or your own | The chart's own pod | 2 vCPU, about 6 GiB |
-| Object storage, one year | S3-compatible store on persistent disks | 4.6 TB | 46 TB |
+| Object storage, one year | Google Cloud Storage, Standard, regional | 4.6 TB | 46 TB |
 
-The storage row is the data itself. A store that protects data with erasure coding or replicas needs
-more raw disk than that. See [Cost on Google Cloud](/docs/cost/google-cloud/).
+The storage row is the data itself; 14 days of old versions come on top. See [Cost on Google Cloud](/docs/cost/google-cloud/).
 
 ## Object storage
 
-Both options use a static access key. Workload Identity Federation for GKE can't be used, because it
-issues Google tokens and the S3 client signs requests with keys.
+Create a bucket in the cluster's region, and an IAM service account that can use it. The cluster and
+its node pools need
+[Workload Identity Federation for GKE](https://docs.cloud.google.com/kubernetes-engine/docs/how-to/workload-identity).
 
-### Option 1: an S3-compatible store
+```bash
+gcloud storage buckets create gs://harborline-obzly --project=example-project \
+  --location=europe-west1 --uniform-bucket-level-access --public-access-prevention \
+  --soft-delete-duration=0
+gcloud storage buckets update gs://harborline-obzly --versioning
+gcloud iam service-accounts create obzly --project=example-project
 
-Run MinIO or another S3-compatible store on persistent disks. Create a bucket with versioning, and
-an access key that can list the bucket and get, put, tag and delete objects. This is the option the
-values below use.
-
-### Option 2: Cloud Storage through its S3-compatible API
-
-Cloud Storage accepts S3 requests at `https://storage.googleapis.com` when they are signed with an
-[HMAC key](https://docs.cloud.google.com/storage/docs/interoperability). The address would be:
-
-```text
-s3://harborline-obzly?endpoint=https://storage.googleapis.com&region=auto&use_path_style=true
+gcloud storage buckets add-iam-policy-binding gs://harborline-obzly \
+  --member=serviceAccount:obzly@example-project.iam.gserviceaccount.com \
+  --role=roles/storage.objectUser
+gcloud iam service-accounts add-iam-policy-binding obzly@example-project.iam.gserviceaccount.com \
+  --member='serviceAccount:example-project.svc.id.goog[obzly/obzly]' \
+  --role=roles/iam.workloadIdentityUser
 ```
 
-The project hasn't verified this against real Cloud Storage, and there is a known risk. Obzly uses
-version 2 of the AWS SDK for Go, which signs the `Accept-Encoding` header, and users of that SDK have
-reported Cloud Storage rejecting such requests with
-[`SignatureDoesNotMatch`](https://github.com/aws/aws-sdk-go-v2/issues/1816). Before you rely on it,
-check all of these on a test Site:
+In `[obzly/obzly]`, the first name is the namespace and the second the service account, which is the
+Helm release's name. With `serviceAccount.perTier`, add a binding for each tier's account.
 
-1. New data reaches the bucket, and Site health shows no object storage errors.
-2. A search over data older than the local cache returns rows.
-3. Objects disappear when a short retention passes.
+- **Delete old versions after 14 days** with a lifecycle rule, or later than your Postgres backups
+  are kept. A restored catalog may name files that compaction has since replaced.
+- **Soft delete is off here** because versioning does the same job. New buckets
+  [keep deleted objects for 7 days](https://docs.cloud.google.com/storage/docs/soft-delete) otherwise, and
+  bill for them.
+- **Keep the Standard class** for new objects. The colder ones charge for reads and early deletion, and
+  compaction does both.
+- **Pods stop at start if they get no Google credentials.** If they restart in a loop, check the
+  annotation, the binding and the node pool's metadata server.
 
-If any of them fails, use option 1.
+If you can't use Workload Identity Federation, mount a service account key file and set
+`GOOGLE_APPLICATION_CREDENTIALS` to its path.
 
 ## Helm values
 
@@ -90,15 +90,18 @@ For 1 TB per day. For 100 GB, set `api.replicas: 2`, set `querier.replicas: 1` o
 mode: ha
 
 config:
-  objectStorageUrl: s3://obzly-segments?endpoint=https://minio.harborline.example&region=us-east-1&use_path_style=true&hostname_immutable=true
+  objectStorageUrl: gs://harborline-obzly
   publicUrl: https://obzly.harborline.example
   # Google's proxies, then the load balancer's own address.
   trustedProxies: 130.211.0.0/22,35.191.0.0/16,203.0.113.20/32
 
 secrets:
-  # Keys: DATABASE_DSN, NATS_TOKEN, QUERIER_TOKEN, VALKEY_PASSWORD,
-  # AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY (the object store's key)
+  # Keys: DATABASE_DSN, NATS_TOKEN, QUERIER_TOKEN, VALKEY_PASSWORD
   existingSecret: obzly-secrets
+
+serviceAccount:
+  annotations:
+    iam.gke.io/gcp-service-account: obzly@example-project.iam.gserviceaccount.com
 
 service:
   annotations:
@@ -207,11 +210,11 @@ The [port table](/docs/architectures/#network-ports) is the same on every platfo
 
 | Failure | What happens | What to do |
 | --- | --- | --- |
-| A zone | Two brokers keep a quorum, `api` pods elsewhere serve, Cloud SQL fails over to its standby | Nothing, if the other zones have capacity and the object store survives losing a zone |
-| The S3-compatible store | Batches stay in the brokers until their upload succeeds, for about an hour of ingest. Old data can't be read | Restore the store. It is a service you operate, so plan its own redundancy and backups |
+| A zone | Two brokers keep a quorum, `api` pods elsewhere serve, Cloud SQL fails over to its standby | Nothing, if the other zones have capacity. A regional bucket carries on |
+| Cloud Storage, or the service account's roles | Batches stay in the brokers until their upload succeeds, for about an hour of ingest. Old data can't be read | Fix the bindings; uploads resume |
 | Two brokers, or their disks | Ingest stops. Batches not yet in Parquet are at risk | Bring the pods back with their volumes |
 | Cloud SQL primary | Queries and sign-in fail until failover ends | Nothing. For a bad write, use [point-in-time recovery](/docs/operations/backup-restore/) |
-| An expired or deleted access key | Uploads and reads of old data fail | Put a new key in the Secret and restart `api`, `worker` and `querier` |
+| Deleted or overwritten objects | Queries that need them fail | Restore the versions, then run [`reconcile`](/docs/operations/backup-restore/#reconcile-findings) |
 
 ## Related
 

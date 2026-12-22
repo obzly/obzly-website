@@ -22,8 +22,6 @@ export interface Options {
 	arch?: Arch;
 	purchase?: Purchase;
 	retentionDays?: number;
-	/** `bucket`: the cloud's own object storage. `self`: an S3-compatible store you run. Default: `nativeStore`. */
-	store?: 'bucket' | 'self';
 }
 
 export interface Price {
@@ -143,19 +141,6 @@ export const SPOT_POOLS: Record<Exclude<SizeId, 'starter'>, Pool[]> = {
 const NODE_DISK: Record<Machine, 50 | 100 | 200> = { 2: 50, 4: 50, 8: 100, 16: 200 };
 /** Starter disk: 20 GB for the system and services, plus the stored data, rounded up to 50. */
 const starterDisk = (days: number) => Math.ceil((20 + storedGb('starter', days)) / 50) * 50;
-/**
- * An S3-compatible store run in the cluster, for clouds whose object storage Obzly has no driver for
- * (v1.3.5 compiles in S3 only). Three nodes, one per zone, two data disks each: four of the six disks
- * hold data and two hold parity, so one zone can fail. Disks are sized to run 80% full.
- */
-export const STORE_MACHINE = { ha: 2, large: 4 } as const;
-export const STORE_RAW = 6 / 4;
-export const STORE_FILL = 0.8;
-export const storeDiskGib = (size: SizeId, days: number) =>
-	Math.ceil(((storedGb(size, days) + oldVersionsGb(size)) * STORE_RAW) / STORE_FILL / 100) * 100;
-/** To the store's node, in another zone 2 times in 3; then two thirds of data plus parity go to the other nodes. */
-export const STORE_CROSSINGS = 2 / 3 + STORE_RAW * (2 / 3);
-export const storeCrossZoneGb = (size: SizeId) => (rawPerMonth(size) / COMPRESSION) * WRITES_PER_BYTE * STORE_CROSSINGS;
 const BROKER_GIB = 50;
 const PG_STORAGE_GIB = 100;
 const NAT_GB = 20;
@@ -230,8 +215,6 @@ interface Cloud {
 	nodeSources: Record<Purchase, string>;
 	nodes: Record<Arch, Record<Machine, NodePrice>>;
 	calculator: string;
-	/** Whether Obzly can write to this cloud's own object storage. When a driver ships, set it to true. */
-	nativeStore: boolean;
 	prices: Record<string, Price>;
 }
 
@@ -256,7 +239,6 @@ export const CLOUDS: Record<CloudId, Cloud> = {
 			},
 		},
 		calculator: 'https://calculator.aws/',
-		nativeStore: true,
 		prices: {
 			cluster: { sku: 'EKS cluster, standard support', usd: 0.1, unit: 'cluster-hour', hourly: true, source: AWS.eks },
 			disk: { sku: 'EBS gp3 storage', usd: 0.08, unit: 'GB-month', source: AWS.ec2 },
@@ -298,7 +280,6 @@ export const CLOUDS: Record<CloudId, Cloud> = {
 			},
 		},
 		calculator: 'https://azure.microsoft.com/en-us/pricing/calculator/',
-		nativeStore: false,
 		prices: {
 			cluster: { sku: 'AKS Standard tier, uptime SLA', usd: 0.1, unit: 'cluster-hour', hourly: true, source: AZURE.aks },
 			disk50: { sku: 'Premium SSD P6 LRS, 64 GiB', usd: 10.207, unit: 'disk-month', source: AZURE.disk },
@@ -342,7 +323,6 @@ export const CLOUDS: Record<CloudId, Cloud> = {
 			},
 		},
 		calculator: 'https://cloud.google.com/products/calculator',
-		nativeStore: false,
 		prices: {
 			cluster: { sku: 'GKE cluster management fee, regional cluster', usd: 0.1, unit: 'cluster-hour', hourly: true, source: GCP.gke },
 			disk: { sku: 'Hyperdisk Balanced space', usd: 0.000109589, unit: 'GiB-hour', hourly: true, source: GCP.disk },
@@ -381,7 +361,6 @@ export function bill(cloudId: CloudId, sizeId: SizeId, options: Options = {}): L
 	const cloud = CLOUDS[cloudId];
 	const size = SIZES[sizeId];
 	const starter = sizeId === 'starter';
-	const selfStore = !starter && (options.store ? options.store === 'self' : !cloud.nativeStore);
 	if (starter && purchase === 'spot') throw new Error('Starter must not run on Spot');
 	if (purchase === 'commitment' && arch !== 'x86') throw new Error('Commitment prices are recorded for x86 only');
 
@@ -404,7 +383,7 @@ export function bill(cloudId: CloudId, sizeId: SizeId, options: Options = {}): L
 			pool.count, pool.count === 1 ? 'VM' : 'VMs',
 			{ sku: node.name, usd: nodeRate(node, how), unit: 'VM-hour', hourly: true, source: cloud.nodeSources[how] });
 	}
-	const nodeCount = pools.reduce((n, pool) => n + pool.count, 0) + (selfStore ? 3 : 0);
+	const nodeCount = pools.reduce((n, pool) => n + pool.count, 0);
 
 	// Disks of the machines
 	const disks = new Map<number, number>();
@@ -450,25 +429,12 @@ export function bill(cloudId: CloudId, sizeId: SizeId, options: Options = {}): L
 		}
 
 		const keep = retentionDays === 365 ? '1 year' : `${retentionDays} days`;
-		if (selfStore) {
-			const machine = STORE_MACHINE[sizeId];
-			const node = cloud.nodes[arch][machine];
-			const how: Purchase = purchase === 'commitment' ? 'commitment' : 'on-demand';
-			line('Object store: nodes', cloud.vmService, `${node.name}, ${machine} vCPU, ${machine * 4} GiB, one per zone${how === 'commitment' ? ', 1-year commitment' : ''}`, 3, 'VMs',
-				{ sku: node.name, usd: nodeRate(node, how), unit: 'VM-hour', hourly: true, source: cloud.nodeSources[how] });
-			if (cloudId === 'azure') line('Object store: system disks', 'Managed Disks', p.disk50.sku, 3, 'disks', p.disk50);
-			else line('Object store: system disks', cloudId === 'aws' ? 'Amazon EBS' : 'Hyperdisk', '3 × 50 GiB', 150, 'GiB', p.disk);
-			line(`Object store: data disks, ${keep}`, { aws: 'Amazon EBS', azure: 'Managed Disks', gcp: 'Hyperdisk' }[cloudId],
-				`${{ aws: 'gp3', azure: 'Premium SSD v2', gcp: 'Hyperdisk Balanced' }[cloudId]}, 6 disks`, storeDiskGib(sizeId, retentionDays), 'GiB', p.broker ?? p.disk);
-			line('Traffic between zones: object store', 'Data transfer', `Each stored GB is written ${WRITES_PER_BYTE} times and crosses ${STORE_CROSSINGS.toFixed(2)} times`, storeCrossZoneGb(sizeId), 'GB', p.zone);
-		} else {
-			const bucket = { aws: 'Amazon S3', azure: 'Blob Storage', gcp: 'Cloud Storage' }[cloudId];
-			line(`Telemetry, ${keep}`, bucket, { aws: 'Standard', azure: 'Hot, zone-redundant (ZRS)', gcp: 'Standard, regional' }[cloudId],
-				storedGb(sizeId, retentionDays), 'GB', p.store);
-			line(`Old object versions, ${VERSION_DAYS} days`, bucket, 'Versioning, for restores', oldVersionsGb(sizeId), 'GB', p.store);
-			line('Storage requests: writes', bucket, p.writes.sku, size.writes, 'million', p.writes);
-			line('Storage requests: reads', bucket, p.reads.sku, size.reads, 'million', p.reads);
-		}
+		const bucket = { aws: 'Amazon S3', azure: 'Blob Storage', gcp: 'Cloud Storage' }[cloudId];
+		line(`Telemetry, ${keep}`, bucket, { aws: 'Standard', azure: 'Hot, zone-redundant (ZRS)', gcp: 'Standard, regional' }[cloudId],
+			storedGb(sizeId, retentionDays), 'GB', p.store);
+		line(`Old object versions, ${VERSION_DAYS} days`, bucket, 'Versioning, for restores', oldVersionsGb(sizeId), 'GB', p.store);
+		line('Storage requests: writes', bucket, p.writes.sku, size.writes, 'million', p.writes);
+		line('Storage requests: reads', bucket, p.reads.sku, size.reads, 'million', p.reads);
 
 		line('Load balancer', { aws: 'Elastic Load Balancing', azure: 'Load Balancer', gcp: 'Cloud Load Balancing' }[cloudId], p.lb.sku, 1, 'load balancer', p.lb);
 		line('Load balancer traffic', { aws: 'Elastic Load Balancing', azure: 'Load Balancer', gcp: 'Cloud Load Balancing' }[cloudId],
@@ -496,10 +462,10 @@ export function bill(cloudId: CloudId, sizeId: SizeId, options: Options = {}): L
 export const total = (cloudId: CloudId, sizeId: SizeId, options: Options = {}) =>
 	bill(cloudId, sizeId, options).reduce((sum, item) => sum + item.monthly, 0);
 
-/** The line of a bill that holds the telemetry: the bucket, the store's data disks, or the disk of a Starter VM. */
+/** The line of a bill that holds the telemetry: the bucket, or the disk of a Starter VM. */
 export const storageLine = (cloudId: CloudId, sizeId: SizeId, retentionDays: number) => {
 	const items = bill(cloudId, sizeId, { retentionDays });
-	const found = items.find((i) => /^(VM disk|Telemetry,|Object store: data)/.test(i.resource));
+	const found = items.find((i) => /^(VM disk|Telemetry,)/.test(i.resource));
 	if (!found) throw new Error('No storage line');
 	return found;
 };
@@ -515,7 +481,7 @@ export const GROUPS: { name: string; prefixes: string[] }[] = [
 	{ name: 'Nodes, their disks, control plane', prefixes: ['Nodes', 'Node disks', 'Kubernetes'] },
 	{ name: 'Postgres, and Valkey on Large', prefixes: ['Postgres', 'Valkey'] },
 	{ name: 'Traffic between zones', prefixes: ['Traffic between zones'] },
-	{ name: 'Object storage', prefixes: ['Telemetry', 'Old object', 'Storage requests', 'Object store'] },
+	{ name: 'Object storage', prefixes: ['Telemetry', 'Old object', 'Storage requests'] },
 	{ name: 'Broker volumes', prefixes: ['Broker volumes'] },
 	{ name: 'Load balancer, NAT, addresses, egress', prefixes: ['Load balancer', 'NAT', 'Public IPv4', 'Internet egress'] },
 ];

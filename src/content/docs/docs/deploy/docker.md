@@ -16,8 +16,8 @@ examples build the image from source, with the repository root as build context)
 | `docker-compose.multisite.yml.example` | A control plane and one Site in one file, for trying multi-site locally. |
 
 To run a published release instead of building, replace each service's `build:` block with
-`image: ghcr.io/obzly/obzly:${OBZLY_IMAGE_TAG:-v1.3.5}` and set `OBZLY_IMAGE_TAG` in `.env` to a
-[release](https://github.com/obzly/obzly/releases) such as `v1.3.5`. Pin a version rather than
+`image: ghcr.io/obzly/obzly:${OBZLY_IMAGE_TAG:-v1.3.6}` and set `OBZLY_IMAGE_TAG` in `.env` to a
+[release](https://github.com/obzly/obzly/releases) such as `v1.3.6`. Pin a version rather than
 `latest`.
 Images are published for `linux/amd64` and `linux/arm64`. For the CPU, memory and disk each
 layout needs, see [System requirements](/docs/getting-started/requirements/#docker).
@@ -68,9 +68,21 @@ The MinIO console is published on `127.0.0.1:9001` only.
 Set `OBJECT_STORAGE_URL` to `s3://harborline-obzly?region=eu-west-1` and provide credentials. Outside Kubernetes there is no IRSA, so for S3 use
 static `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` credentials. The bucket must already exist.
 
-Only the S3 driver is built in, so `gs://` and `azblob://` addresses don't work. On Azure and Google
-Cloud, use an S3-compatible store: see [Azure AKS](/docs/architectures/azure-aks/#object-storage) and
-[Google GKE](/docs/architectures/google-gke/#object-storage).
+### Google Cloud Storage
+
+From v1.3.6. Set `OBJECT_STORAGE_URL` to `gs://harborline-obzly`. On a Compute Engine VM, Obzly uses the VM's
+service account, which needs `roles/storage.objectUser` on the bucket. Anywhere else, mount a service
+account key file and set `GOOGLE_APPLICATION_CREDENTIALS` to its path in the container. Without
+credentials, Obzly stops at start.
+
+### Azure Blob Storage
+
+From v1.3.6. Set `OBJECT_STORAGE_URL` to `azblob://obzly-segments?storage_account=harborlineobzly`. On an Azure VM, Obzly
+uses the VM's managed identity, which needs `Storage Blob Data Contributor` on the container. Anywhere
+else, set `AZURE_STORAGE_ACCOUNT` and `AZURE_STORAGE_KEY`.
+
+[Configuration](/docs/reference/configuration/#object-storage) lists every way to sign in, and the bucket
+settings to check.
 
 ## HA and scale-out
 

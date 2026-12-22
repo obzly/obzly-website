@@ -1,22 +1,16 @@
 ---
 title: Obzly on Azure AKS, reference architecture
-description: Run highly available Obzly on Azure Kubernetes Service. Why it needs an S3-compatible store, sizes for 100 GB and 1 TB per day, timeouts and Helm values.
+description: Run highly available Obzly on Azure Kubernetes Service. Azure Blob Storage with workload identity, sizes for 100 GB and 1 TB per day, timeouts and Helm values.
 ---
 
-{/* Source: obzly/backend/cmd/main.go, obzly/backend/go.mod, obzly/deploy/helm/obzly/values.yaml, obzly/deploy/helm/obzly/templates/_helpers.tpl, obzly/docs/configuration.md, obzly/docs/runbooks/dr.md, obzly/docs/runbooks/backup-restore.md */}
+{/* Source: obzly/backend/cmd/main.go, obzly/backend/go.mod, obzly/deploy/helm/obzly/values.yaml, obzly/deploy/helm/obzly/templates/_helpers.tpl, obzly/deploy/helm/obzly/README.md, obzly/docs/configuration.md, obzly/docs/runbooks/dr.md, obzly/docs/runbooks/backup-restore.md */}
 
 import ReferenceArch from '../../../../components/diagrams/ReferenceArch.astro';
 import { azureAks } from '../../../../data/architectures';
 
-One Obzly Site on Azure Kubernetes Service across three availability zones. The compute side is the
-same as on any cloud. Object storage is not: read the next section before you plan this.
-
-:::caution[Obzly can't write to Azure Blob Storage]
-Obzly v1.3.5 opens object storage through its S3 driver only. An `azblob://` address stops the
-process at start, and Blob Storage has no S3 API to use instead. You need an S3-compatible store,
-such as MinIO, on Azure managed disks or reachable from Azure. If running one isn't acceptable to
-you, run the Site on another platform and send data to it from Azure.
-:::
+One Obzly Site on Azure Kubernetes Service across three availability zones, with its telemetry in Azure
+Blob Storage. Pods sign in to storage with a managed identity, so there is no key to store. This
+needs Obzly v1.3.6 or later.
 
 <ReferenceArch id="arch-aks" diagram={azureAks} />
 
@@ -25,7 +19,9 @@ you, run the Site on another platform and send data to it from Azure.
 | Part | Status |
 | --- | --- |
 | Helm chart on Kubernetes 1.23 or later | Maintained, and not tied to a cloud |
-| Object storage on MinIO | Used by the project's own Docker examples |
+| Azure Blob Storage | The project's storage tests ran against real Blob Storage, and run on the Azurite emulator for every change |
+| Workload identity | Tested from a pod on AKS with the chart's service account and pod label |
+| A full Obzly install on AKS | Not tested by the project |
 | AKS-specific manifests | None. The project's plain manifests target EKS |
 | The Azure settings on this page (Application Gateway, Spot labels, zones) | Taken from Microsoft's documentation. The project doesn't test them |
 | Azure resources in the inventory, cost and posture | Supported through [cloud connections](/docs/how-to/cloud-connections/), and separate from where Obzly runs |
@@ -45,35 +41,77 @@ the CPU and memory shown.
 | `broker` | AKS, regular nodes | 3 × 1 vCPU, 4 GiB, 50 GiB disk each | 3 × 2 vCPU, 8 GiB, 50 GiB disk each |
 | Postgres | Azure Database for PostgreSQL, with a standby in another zone | 2 vCPU, 8 GiB | 4 vCPU, 16 GiB |
 | Valkey | The chart's own pod, or your own | The chart's own pod | 2 vCPU, about 6 GiB |
-| Object storage, one year | S3-compatible store on managed disks | 4.6 TB | 46 TB |
+| Object storage, one year | Azure Blob Storage, hot tier, ZRS | 4.6 TB | 46 TB |
 
-The storage row is the data itself. A store that protects data with erasure coding or replicas needs
-more raw disk than that. See [Cost on Azure](/docs/cost/azure/).
+The storage row is the data itself; 14 days of old versions come on top. See [Cost on Azure](/docs/cost/azure/).
 
 ## Object storage
 
-Obzly signs in to the store with a static access key. Azure workload identity can't be used here,
-because it issues Microsoft Entra tokens and the store expects S3 keys.
+Create the storage account, the container and a managed identity. The cluster needs its
+[OIDC issuer and workload identity](https://learn.microsoft.com/en-us/azure/aks/workload-identity-deploy-cluster)
+turned on.
 
-1. Create a bucket, for example `obzly-segments`, and turn on versioning. Expire noncurrent versions
-   after 14 days.
-2. Create an access key limited to that bucket, with the same rights as on S3: list the bucket, and
-   get, put, tag and delete objects.
-3. Put the key in the Secret the chart reads, as `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`.
-   The names are those of the S3 client, whatever the store.
+```bash
+az storage account create --name harborlineobzly --resource-group harborline-obzly \
+  --location westeurope --kind StorageV2 --sku Standard_ZRS \
+  --allow-blob-public-access false --min-tls-version TLS1_2
+az storage account blob-service-properties update --account-name harborlineobzly \
+  --resource-group harborline-obzly --enable-versioning true \
+  --enable-container-delete-retention true --container-delete-retention-days 14
+az storage container-rm create --name obzly-segments --storage-account harborlineobzly \
+  --resource-group harborline-obzly
+az identity create --name obzly --resource-group harborline-obzly
+```
+
+Give the identity access to that container only, and let the chart's service account use it:
+
+```bash
+STORAGE_ACCOUNT_ID=$(az storage account show --name harborlineobzly \
+  --resource-group harborline-obzly --query id --output tsv)
+IDENTITY_PRINCIPAL_ID=$(az identity show --name obzly --resource-group harborline-obzly \
+  --query principalId --output tsv)
+AKS_OIDC_ISSUER=$(az aks show --name harborline-aks --resource-group harborline-obzly \
+  --query oidcIssuerProfile.issuerUrl --output tsv)
+
+az role assignment create --assignee-object-id "$IDENTITY_PRINCIPAL_ID" \
+  --assignee-principal-type ServicePrincipal --role 'Storage Blob Data Contributor' \
+  --scope "$STORAGE_ACCOUNT_ID/blobServices/default/containers/obzly-segments"
+az identity federated-credential create --name obzly --identity-name obzly \
+  --resource-group harborline-obzly --issuer "$AKS_OIDC_ISSUER" \
+  --subject system:serviceaccount:obzly:obzly --audiences api://AzureADTokenExchange
+```
+
+In `obzly:obzly`, the first name is the namespace and the second the service account, which is the
+Helm release's name. With `serviceAccount.perTier`, add a credential for each tier's account.
+
+- **Don't turn on hierarchical namespace.** Folders would be listed as objects, `reconcile` would
+  report them, and Azure
+  [doesn't support versioning](https://learn.microsoft.com/en-us/azure/storage/blobs/versioning-overview) with it.
+- **Delete old versions after 14 days** with a lifecycle rule, or later than your Postgres backups
+  are kept. A restored catalog may name files that compaction has since replaced.
+- **Leave blob soft delete off if you use versioning**, or its days are billed on top. Accounts created
+  in the portal have it on.
+- **`Storage Blob Data Contributor` can also delete the container**, which is why the commands turn on
+  container soft delete. A custom role with only the blob `read`, `write`, `add/action` and `delete`
+  data actions avoids it.
+- **Add a service endpoint** for `Microsoft.Storage` to the node subnet. It has
+  [no extra charge](https://learn.microsoft.com/en-us/azure/virtual-network/virtual-network-service-endpoints-overview)
+  and keeps storage traffic off the NAT gateway.
+- **In another Azure cloud**, add its domain to the address, for example
+  `&domain=blob.core.usgovcloudapi.net`.
+
+The other secrets go in the Secret the chart reads:
 
 ```bash
 kubectl -n obzly create secret generic obzly-secrets \
   --from-literal=DATABASE_DSN='host=obzly-db.harborline.example user=obzly password=CHANGE_ME dbname=obzly port=5432 sslmode=require' \
   --from-literal=NATS_TOKEN="$(openssl rand -hex 32)" \
   --from-literal=QUERIER_TOKEN="$(openssl rand -hex 32)" \
-  --from-literal=VALKEY_PASSWORD='CHANGE_ME' \
-  --from-literal=AWS_ACCESS_KEY_ID='CHANGE_ME' \
-  --from-literal=AWS_SECRET_ACCESS_KEY='CHANGE_ME'
+  --from-literal=VALKEY_PASSWORD='CHANGE_ME'
 ```
 
-Rotate the key by changing the Secret and restarting the `api`, `worker` and `querier` pods. Pods
-read it only at start.
+If you can't use workload identity, put `AZURE_STORAGE_KEY` in the same Secret and leave out the
+annotation and the pod label below.
 
 ## Helm values
 
@@ -84,13 +122,21 @@ For 1 TB per day. For 100 GB, set `api.replicas: 2`, set `querier.replicas: 1` o
 mode: ha
 
 config:
-  objectStorageUrl: s3://obzly-segments?endpoint=https://minio.harborline.example&region=us-east-1&use_path_style=true&hostname_immutable=true
+  objectStorageUrl: azblob://obzly-segments?storage_account=harborlineobzly
   publicUrl: https://obzly.harborline.example
   # The Application Gateway's subnet.
   trustedProxies: 10.40.0.0/24
 
 secrets:
   existingSecret: obzly-secrets
+
+serviceAccount:
+  annotations:
+    # az identity show --name obzly --resource-group harborline-obzly --query clientId
+    azure.workload.identity/client-id: 00000000-0000-0000-0000-000000000000
+
+podLabels:
+  azure.workload.identity/use: "true"
 
 ingress:
   enabled: true
@@ -139,8 +185,8 @@ valkey:
     ssl: true
 ```
 
-The `region` is required by the S3 client. MinIO uses `us-east-1` unless you configured another.
-Add `disable_https=true` only for a store that serves plain HTTP inside the cluster.
+AKS gives an identity only to pods with that label. The chart puts it on every pod except the brokers
+and Valkey, which never touch object storage.
 
 ## Network
 
@@ -176,9 +222,9 @@ The [port table](/docs/architectures/#network-ports) is the same on every platfo
 
 | Failure | What happens | What to do |
 | --- | --- | --- |
-| An availability zone | Two brokers keep a quorum, `api` pods elsewhere serve, Postgres fails over to its standby | Nothing, if the other zones have capacity and the object store survives losing a zone |
-| The S3-compatible store | Batches stay in the brokers until their upload succeeds, for about an hour of ingest. Old data can't be read | Restore the store. It is now a service you operate, so plan its own redundancy and backups |
-| A lost or corrupted bucket | The telemetry in it is gone | Restore from the store's replica or versions, then run `reconcile` |
+| An availability zone | Two brokers keep a quorum, `api` pods elsewhere serve, Postgres fails over to its standby | Nothing, if the other zones have capacity. Zone-redundant storage carries on |
+| Blob Storage, or the identity's role | Batches stay in the brokers until their upload succeeds, for about an hour of ingest. Old data can't be read | Fix the role assignment or the federated credential; uploads resume |
+| Deleted or overwritten blobs | Queries that need them fail | Restore the versions, then run [`reconcile`](/docs/operations/backup-restore/#reconcile-findings) |
 | Two brokers, or their disks | Ingest stops. Batches not yet in Parquet are at risk | Bring the pods back with their volumes |
 | Postgres primary | Queries and sign-in fail until failover ends | Nothing. For a bad write, use [point-in-time recovery](/docs/operations/backup-restore/) |
 
