@@ -6,10 +6,10 @@ import SocialIcons from '@astrojs/starlight/components/SocialIcons.astro';
 
 <nav class="site-links" aria-label="Site">
 	<a href="/features/">Platform</a>
-	<a href="/enterprise/">Enterprise</a>
-	<a href="/architecture/">Architecture</a>
-	<a href="/compare/">Compare</a>
-	<a href="/docs/cost/">Cost to run</a>
+	<a class="wide" href="/enterprise/">Enterprise</a>
+	<a class="wide" href="/architecture/">Architecture</a>
+	<a class="wide" href="/compare/">Compare</a>
+	<a class="widest" href="/docs/cost/">Cost to run</a>
 	<a href="https://demo.obzly.com">Live demo</a>
 </nav>
 <SocialIcons />
@@ -17,15 +17,38 @@ import SocialIcons from '@astrojs/starlight/components/SocialIcons.astro';
 <style>
 	.site-links {
 		display: flex;
-		gap: 1.25rem;
+		flex-wrap: wrap;
+		gap: 0.5rem 1.25rem;
 		margin-inline-end: 0.5rem;
 	}
 	.site-links a {
 		color: var(--sl-color-gray-2);
 		text-decoration: none;
 		font-weight: 500;
+		white-space: nowrap;
 	}
 	.site-links a:hover {
 		color: var(--sl-color-white);
+	}
+
+	/* Below 50rem these links are in the mobile menu, where they wrap. In the header they stay on one
+	   line, so a narrower window shows fewer of them. The sidebar also links to Cost to run. */
+	@media (min-width: 50rem) {
+		.site-links {
+			flex-wrap: nowrap;
+		}
+	}
+	@media (min-width: 50rem) and (max-width: 74.99rem) {
+		.site-links {
+			gap: 0.85rem;
+		}
+		.widest {
+			display: none;
+		}
+	}
+	@media (min-width: 50rem) and (max-width: 67.99rem) {
+		.wide {
+			display: none;
+		}
 	}
 </style>
