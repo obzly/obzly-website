@@ -167,7 +167,7 @@ export const generic = site({
 	cluster: 'Kubernetes cluster, namespace obzly',
 	zones: ['Zone a', 'Zone b', 'Zone c'],
 	entry: { title: 'Load balancer or ingress', line: 'HTTPS 443 to port 4005, idle timeout 180 s or more' },
-	objectStore: { title: 'S3 or S3-compatible object storage', lines: ['Parquet segments: logs, traces, metrics', 'Versioned, encrypted, private'] },
+	objectStore: { title: 'Object storage: S3, GCS, Azure Blob, MinIO', lines: ['Parquet segments: logs, traces, metrics', 'Versioned, encrypted, private'] },
 	postgres: { title: 'Postgres', line: 'Standby in another zone' },
 	valkey: { title: 'Valkey', line: 'Caches and leases' },
 });
@@ -187,28 +187,28 @@ export const awsEks = site({
 });
 
 export const azureAks = site({
-	caption: 'A highly available Site on Azure Kubernetes Service at 1 TB per day, with an S3-compatible store.',
+	caption: 'A highly available Site on Azure Kubernetes Service at 1 TB per day.',
 	outer: 'Azure subscription, West Europe',
 	cluster: 'AKS cluster, namespace obzly',
 	zones: ['westeurope-1', 'westeurope-2', 'westeurope-3'],
 	entry: { title: 'Application Gateway or ingress controller', line: 'HTTPS 443 to port 4005, request timeout 180 s' },
 	objectStore: {
-		title: 'S3-compatible object store',
-		lines: ['For example MinIO on Azure managed disks', 'Static access key, from a Kubernetes Secret', 'Not Azure Blob Storage'],
+		title: 'Azure Blob Storage',
+		lines: ['Container obzly-segments, Parquet segments', 'Managed identity, through workload identity', 'Reached over a service endpoint'],
 	},
 	postgres: { title: 'Azure Database', line: 'PostgreSQL, two zones' },
 	valkey: { title: 'Valkey, your own', line: '2 vCPU, 6 GiB' },
 });
 
 export const googleGke = site({
-	caption: 'A highly available Site on Google Kubernetes Engine at 1 TB per day, with an S3-compatible store.',
+	caption: 'A highly available Site on Google Kubernetes Engine at 1 TB per day.',
 	outer: 'Google Cloud project, europe-west1',
 	cluster: 'GKE regional cluster, namespace obzly',
 	zones: ['europe-west1-b', 'europe-west1-c', 'europe-west1-d'],
 	entry: { title: 'Application Load Balancer (GKE Ingress)', line: 'HTTPS 443 to port 4005, backend timeout 180 s' },
 	objectStore: {
-		title: 'S3-compatible object store',
-		lines: ['For example MinIO on persistent disks', 'Static access key, from a Kubernetes Secret', 'Cloud Storage only after your own test'],
+		title: 'Google Cloud Storage',
+		lines: ['Bucket harborline-obzly, Parquet segments', 'Workload Identity Federation, no keys', 'Reached over Private Google Access'],
 	},
 	postgres: { title: 'Cloud SQL', line: 'PostgreSQL, regional HA' },
 	valkey: { title: 'Valkey, your own', line: '2 vCPU, 6 GiB' },

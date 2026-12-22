@@ -131,8 +131,11 @@ processors:
 Under **Project Settings → Security policies**:
 
 - **Filter by IP address** applies to logs. If a proxy sits in front of Obzly, the address it sees may be the proxy's.
-- **Filter by domain** checks the `Origin` header, which only browsers send. With it on, logs sent over OTLP are all
-  refused with a `400`. Use it only for a project that takes logs from browsers on the plain HTTP endpoint.
+- **Filter by domain** applies to logs, and checks the `Origin` header that browsers send. A web page must be on an
+  allowed domain. OTLP logs without an `Origin`, as collectors and server SDKs send them, need only a valid API key. The
+  plain HTTP log endpoint refuses requests without one.
+- **Before v1.3.6**, Filter by domain refused all OTLP logs with a `400`. If a collector's logs stopped when you turned it
+  on, [upgrade](/docs/operations/upgrade/#upgrading-to-v136), or turn it off.
 
 ## 4. It arrives, but you can't find it
 

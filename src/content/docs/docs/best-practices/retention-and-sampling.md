@@ -1,6 +1,6 @@
 ---
 title: Log, trace and metric retention and sampling
-description: How long to keep logs, traces and metrics in Obzly, what to sample without losing errors, and how to move old Parquet to cheaper S3 storage classes.
+description: How long to keep logs, traces and metrics in Obzly, what to sample without losing errors, and how to move old Parquet to cheaper storage classes.
 ---
 <!-- Source: obzly/frontend/src/features/projects/ui/RetentionPoliciesComponent.tsx, obzly/ARCHITECTURE.md, obzly/docs/configuration.md, obzly/backend/internal/features/projects/services/project_service.go, docs/how-to/explore-logs.md, docs/getting-started/requirements.md -->
 
@@ -89,6 +89,10 @@ Take rates and error ratios for alerts from metrics, not from sampled traces.
 
 ## Move old data to a cheaper class
 
+Data that is rarely read can move to a class that costs less to store.
+
+### Amazon S3
+
 Obzly tags every upload to S3 with `obzly-stream`, `obzly-project` and `obzly-level`, so a bucket
 lifecycle rule can treat a project's traces differently from its logs. This moves one project's spans
 to Standard-IA after 30 days:
@@ -114,9 +118,58 @@ to Standard-IA after 30 days:
 }
 ```
 
-- **Use only classes that read at once**: Standard-IA or Glacier Instant Retrieval. A query fails on an
-  object in a class that must be restored first.
-- **Leave small objects alone.** Moving an object under 1 MB costs more than it saves.
+### Google Cloud Storage
+
+Objects have no tags here, so match the key's prefix, `<stream>/<project>/`. This moves the same spans to
+Nearline:
+
+```json
+{
+  "lifecycle": {
+    "rule": [
+      {
+        "action": {"type": "SetStorageClass", "storageClass": "NEARLINE"},
+        "condition": {"age": 30, "matchesPrefix": ["spans/YOUR_PROJECT_ID/"]}
+      }
+    ]
+  }
+}
+```
+
+### Azure Blob Storage
+
+A rule's prefix starts with the container's name:
+
+```json
+{
+  "rules": [
+    {
+      "enabled": true,
+      "name": "checkout-spans-cool",
+      "type": "Lifecycle",
+      "definition": {
+        "filters": {
+          "blobTypes": ["blockBlob"],
+          "prefixMatch": ["obzly-segments/spans/YOUR_PROJECT_ID/"]
+        },
+        "actions": {
+          "baseBlob": {"tierToCool": {"daysAfterCreationGreaterThan": 30}}
+        }
+      }
+    }
+  ]
+}
+```
+
+### On every cloud
+
+- **Use only classes that read at once**: on S3, Standard-IA or Glacier Instant Retrieval; on Google
+  Cloud, any class; on Azure, cool or cold, never archive. A query fails on an object that must be
+  restored first.
+- **Leave small objects alone.** On S3, moving an object under 1 MB costs more than it saves. Rules on
+  the other two can't filter by size.
+- **Wait at least 30 days.** Compaction rewrites newer files, and deleting an object from a colder class
+  early costs extra.
 - **Don't expire objects with a lifecycle rule.** Let Obzly's retention delete them. A file that
   disappears while the catalog still names it is reported as damage.
 - **Do the sum for data that is searched often.** The cheaper classes charge for each read.

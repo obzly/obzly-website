@@ -72,7 +72,7 @@ export const ROWS: { cap: string; cells: Cell[] }[] = [
 	{
 		cap: 'Data in your object storage',
 		cells: [
-			['yes', 'Parquet on S3 or S3-compatible'],
+			['yes', 'Parquet on S3, GCS, Azure, MinIO'],
 			['yes', 'Primary store for all signals'],
 			['paid', 'Searchable snapshots: Enterprise'],
 			['yes', 'Parquet on S3, GCS, Azure'],

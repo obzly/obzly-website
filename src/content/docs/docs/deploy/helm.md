@@ -13,8 +13,8 @@ deploys every role. It renders the same pods as the
 | `single` | One `SERVICE_MODE=all` pod on a PersistentVolumeClaim |
 | `control-plane` | The [multi-site control plane](/docs/deploy/multi-site/) |
 
-Postgres and object storage are always yours: RDS/Aurora or any Postgres, and S3 or any
-S3-compatible store. Valkey runs in the release unless you set `valkey.enabled: false` and point
+Postgres and object storage are always yours: RDS/Aurora, Cloud SQL, Azure Database
+or any other Postgres, and S3, an S3-compatible store, Google Cloud Storage or Azure Blob. Valkey runs in the release unless you set `valkey.enabled: false` and point
 the chart at your own. For cluster versions, node sizes, sizing by ingest volume and which tiers
 can run on Spot nodes, see [System requirements](/docs/getting-started/requirements/#kubernetes).
 
@@ -52,11 +52,18 @@ kubectl -n obzly exec deploy/obzly-api -- /app/main --reset-bootstrap-token
 kubectl -n obzly exec deploy/obzly -- /app/main --reset-bootstrap-token
 ```
 
-### S3 permissions
+### Object storage access
 
-On AWS, the service account's IAM role (IRSA, set through `serviceAccount.annotations`) needs
-`s3:PutObject`, `s3:PutObjectTagging`, `s3:GetObject`, `s3:ListBucket` and `s3:DeleteObject` on
-the bucket.
+The `api`, `worker` and `querier` pods reach the bucket as their service account, without keys:
+
+| Cloud | `config.objectStorageUrl` | `serviceAccount.annotations` | What it needs |
+| --- | --- | --- | --- |
+| [AWS](/docs/architectures/aws-eks/#object-storage-and-identity) | `s3://bucket?region=eu-west-1` | `eks.amazonaws.com/role-arn` | `s3:PutObject`, `s3:PutObjectTagging`, `s3:GetObject`, `s3:ListBucket` and `s3:DeleteObject` on the bucket |
+| [Google Cloud](/docs/architectures/google-gke/#object-storage) | `gs://bucket` | `iam.gke.io/gcp-service-account` | `roles/storage.objectUser` on the bucket, and `roles/iam.workloadIdentityUser` for the Kubernetes service account |
+| [Azure](/docs/architectures/azure-aks/#object-storage) | `azblob://container?storage_account=account` | `azure.workload.identity/client-id` | `Storage Blob Data Contributor` on the container, a federated credential, and `podLabels` with `azure.workload.identity/use: "true"` |
+
+Google Cloud, Azure and `podLabels` need chart 0.9.6 (v1.3.6) or later. The links have the full
+commands. Keys work too, through `secrets.extra` or your own Secret.
 
 ### Service accounts
 

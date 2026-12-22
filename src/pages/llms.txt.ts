@@ -18,7 +18,7 @@ export const GET: APIRoute = async () => {
 		'# Obzly',
 		'',
 		'> Obzly is open-source (Apache 2.0), self-hosted observability: logs, traces and metrics over OpenTelemetry (OTLP),',
-		'> stored as Parquet on S3-compatible object storage, plus synthetic monitoring, an infrastructure inventory, cloud cost',
+		'> stored as Parquet on S3, Google Cloud Storage, Azure Blob or MinIO, plus synthetic monitoring, an infrastructure inventory, cloud cost',
 		'> and posture, dashboards, alerts and an MCP server. It runs as one container or as a multi-site enterprise cluster.',
 		'',
 		`Source code and releases: ${GITHUB}. Live demo with sample data: https://demo.obzly.com.`,

@@ -3,7 +3,7 @@ title: Upgrade
 description: Check that it is safe to upgrade, roll out in the right order, and roll back one release if needed.
 ---
 
-<!-- Source: obzly/docs/runbooks/upgrade.md, obzly/docs/releases/v1.1.0.md, obzly/docs/releases/v1.2.0.md -->
+<!-- Source: obzly/docs/runbooks/upgrade.md, obzly/docs/releases/v1.1.0.md, obzly/docs/releases/v1.2.0.md, obzly/docs/releases/v1.3.6.md -->
 
 Obzly rolls forward one version at a time and can roll back one. **Obzly settings → Updates** (or
 `GET /api/v1/system/upgrade-status`, for admins) tells you whether it is safe to deploy the next
@@ -30,6 +30,22 @@ Warnings don't block an upgrade:
   durable);
 - broker replicas behind (roll brokers one at a time);
 - a failed integrity audit (run `reconcile`; see [Backup & restore](/docs/operations/backup-restore/)).
+
+## Upgrading to v1.3.6
+
+v1.3.6 adds Google Cloud Storage and Azure Blob as object storage, and fixes the domain filter and
+`reconcile`. **Upgrade the Sites first**, then the control plane, then the probes. There are no
+migrations and no new settings to make. **Coming from v1.3.4, upgrade to v1.3.5 first** (see
+[Upgrading to v1.3.5](#upgrading-to-v135)): releases roll forward one version at a time.
+
+| Change | Who is affected | What to do |
+| --- | --- | --- |
+| **`gs://` and `azblob://` work** in `OBJECT_STORAGE_URL`, without keys on GKE and AKS. Any unsupported scheme stops the process at start | New installs on [Google Cloud](/docs/architectures/google-gke/#object-storage) and [Azure](/docs/architectures/azure-aks/#object-storage) | Nothing. Changing the address on an existing install doesn't move its data |
+| **Filter by domain accepts OTLP logs without an `Origin` header** when the API key is valid. Before, it refused all of them | Projects with the filter on. Collectors that were refused start to deliver | If browser logs go through the control plane's relay, upgrade the control plane too: until then the Site can't check their domain |
+| **`reconcile` stops** when the bucket is missing. `--apply` also stops when more than half of the segments are missing, unless you add `--force` | Restores and scripts that run `reconcile --apply` | See [Restore order](/docs/operations/backup-restore/#restore-order) |
+| **A missing S3 bucket fails queries and deletes** instead of counting as missing data | Installs with a wrong or deleted bucket | Correct `OBJECT_STORAGE_URL` |
+| **Files the store refuses to delete** (legal hold, retention lock) are retried hourly and no longer hold up the others | Buckets with object lock | Nothing |
+| **Deletes use the `?prefix=`** of an `s3://` address | Installs with a prefix | Files that earlier versions failed to delete stay in the bucket. Remove them by hand |
 
 ## Upgrading to v1.3.5
 
@@ -330,6 +346,9 @@ None of these is needed, and each is safe to do later on its own:
 
 ## Releases that need action
 
+- **v1.3.6** (Google Cloud Storage, Azure Blob, fixes): see
+  [Upgrading to v1.3.6](#upgrading-to-v136). No migrations. Upgrade the control plane too if browser
+  logs use its relay.
 - **v1.3.5** (security and performance): see [Upgrading to v1.3.5](#upgrading-to-v135). Nine
   migrations. Check audit retention first; upgrade the Helm chart with the image.
 - **v1.3.4** (AI Observability, `WITH` queries, fixes): see

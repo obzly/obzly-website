@@ -73,6 +73,8 @@ searchable.
 - **Turn on versioning**, and expire noncurrent versions later than your oldest Postgres backup: 14
   days for 7 days of backups. Compaction replaces small files with larger ones. A catalog restored
   to last Tuesday needs the files that existed last Tuesday.
+- **Check soft delete on Google Cloud and Azure.** It may already be on, for 7 days. Use it or versioning
+  as the recovery window, not both, because each keeps and bills deleted files.
 - **Block public access**, and let only Obzly's role or key write to it.
 - **Expire `query-results/` after a day.** Obzly removes these files itself; the rule is a backstop.
 

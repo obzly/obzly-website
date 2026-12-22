@@ -5,7 +5,7 @@ description: What a Docker or Kubernetes installation of Obzly needs - hosts, ve
 
 Obzly runs as one image, `ghcr.io/obzly/obzly`, next to Postgres and Valkey. On Docker it starts
 as a single container on one host; on Kubernetes the Helm chart runs each role as its own tier.
-This page lists what each needs, using the defaults that ship with Obzly v1.3.5.
+This page lists what each needs, using the defaults that ship with Obzly v1.3.6.
 
 ## At a glance
 
@@ -44,7 +44,7 @@ The default install runs three containers: `obzly`, Postgres 18 and Valkey 9.2.
 All data is stored on the host in the mounted volume (`./obzly-data`, or `/opt/obzly/obzly-data`
 with the quick install). Disk use grows with what you ingest and how long you keep it, and the
 retention settings of each project keep it in check. To keep local disk small, offload older
-segments to Amazon S3 or an S3-compatible store such as MinIO with `OBJECT_STORAGE_URL`;
+segments to Amazon S3, Google Cloud Storage, Azure Blob or MinIO with `OBJECT_STORAGE_URL`;
 see [Docker](/docs/deploy/docker/).
 
 ### Every role split out
@@ -98,8 +98,8 @@ Optional:
 
 | Service | `ha` | `single` | `control-plane` | Notes |
 | --- | --- | --- | --- | --- |
-| PostgreSQL | Required | Required | Required | Obzly ships and tests with Postgres 18. Managed Postgres such as Amazon RDS or Aurora works. Set `secrets.databaseDsn` or `secrets.existingSecret`. |
-| Object storage | Required | Optional | Not used | Amazon S3 or an S3-compatible store such as MinIO, in `config.objectStorageUrl`. There is no driver for Azure Blob or Google Cloud Storage. On S3 the role needs `s3:PutObject`, `s3:PutObjectTagging`, `s3:GetObject`, `s3:ListBucket` and `s3:DeleteObject` on the bucket. |
+| PostgreSQL | Required | Required | Required | Obzly ships and tests with Postgres 18. Managed Postgres such as Amazon RDS, Aurora, Cloud SQL or Azure Database works. Set `secrets.databaseDsn` or `secrets.existingSecret`. |
+| Object storage | Required | Optional | Not used | Amazon S3, an S3-compatible store such as MinIO, Google Cloud Storage or Azure Blob, in `config.objectStorageUrl`. See [the access each one needs](/docs/deploy/helm/#object-storage-access). |
 | Valkey | Bundled | Bundled | Bundled | Runs in the release (Valkey 9.2). Set `valkey.enabled: false` and `valkey.external.host` to use your own, such as ElastiCache. It holds caches and leases, not durable data. |
 
 ### `ha` mode
