@@ -10,7 +10,7 @@ const page: ToolPage = {
 	summary:
 		"OpenObserve is the tool closest in shape to Obzly: one binary that stores logs, metrics and traces as Parquet in object storage. Its open-source edition is AGPL-3.0, and SSO, custom roles, the audit trail and multi-region federation are in its Enterprise edition, which is free up to 50 GB a day. Obzly includes all of those under Apache 2.0.",
 	cardObzly: 'SSO, RBAC, audit and multi-region without a paid edition',
-	cardThem: 'you need RUM, session replay or scripted browser tests today',
+	cardThem: 'you need session replay or scripted browser tests today',
 	chooseObzly: [
 		'you want SSO, SCIM, roles and an audit log at any volume without an Enterprise license;',
 		"you need one login across regions, with each region's data staying put, without an Enterprise license;",
@@ -19,7 +19,7 @@ const page: ToolPage = {
 		'Apache 2.0 suits your legal team better than AGPL-3.0.',
 	],
 	chooseThem: [
-		"you need RUM with session replay or continuous profiling, which Obzly doesn't have, or browser tests that replay a recorded journey: Obzly's only load one page;",
+		"you need session replay or continuous profiling, which Obzly doesn't have, or browser tests that replay a recorded journey: Obzly's only load one page;",
 		'you want to start with one binary and SQLite, then grow to HA with only Postgres, NATS and object storage;',
 		"you need SAML or LDAP, which Obzly doesn't support: self-hosted Enterprise includes them and is free up to 50 GB a day;",
 		"you're moving from Grafana, Datadog, Kibana or CloudWatch and want queries and alerts converted too;",
@@ -49,7 +49,7 @@ const page: ToolPage = {
 		{ cap: 'Alerting', obzly: 'Webhook, Slack, PagerDuty, email', a: 'Webhook and email; Slack, Teams, PagerDuty via webhook', b: 'Same', sources: [{ label: 'Destinations', url: 'https://openobserve.ai/docs/user-guide/account-administration/management/alert-destinations/' }, { label: 'Downloads', url: 'https://openobserve.ai/downloads/' }] },
 		{ cap: 'Synthetic checks', obzly: 'HTTP, TLS, TCP, DNS, ICMP, API flows; opt-in Chromium page loads, no clicks', a: 'Browser journeys, HTTP, TCP, TLS, SSH; AWS Lambda probes you deploy, no notifications', b: 'Adds private locations and notifications', sources: [{ label: 'Synthetics', url: 'https://openobserve.ai/docs/user-guide/data-exploration/synthetics/' }, { label: 'Self-hosted setup', url: 'https://openobserve.ai/docs/user-guide/data-exploration/synthetics/self-hosted-setup/' }] },
 		{ cap: 'Infrastructure inventory', obzly: 'Clusters to containers, plus AWS and Azure resources', a: 'Kubernetes and host pages since v1.1.0', b: 'Same', sources: [{ label: 'v1.1.0 release', url: 'https://github.com/openobserve/openobserve/releases/tag/v1.1.0' }, { label: 'Infrastructure pages PR', url: 'https://github.com/openobserve/openobserve/pull/14403' }] },
-		{ cap: 'RUM and profiling', obzly: 'Neither', a: 'RUM with session replay; profiles over OTLP', b: 'Same', sources: [{ label: 'Frontend', url: 'https://openobserve.ai/docs/features/frontend/' }, { label: 'Profiles', url: 'https://openobserve.ai/docs/ingestion/profiles/' }] },
+		{ cap: 'RUM and profiling', obzly: 'RUM for websites, no session replay; no profiling', a: 'RUM with session replay; profiles over OTLP', b: 'Same', sources: [{ label: 'Frontend', url: 'https://openobserve.ai/docs/features/frontend/' }, { label: 'Profiles', url: 'https://openobserve.ai/docs/ingestion/profiles/' }] },
 		{ cap: 'SSO', obzly: 'OIDC with any provider; no SAML', a: 'Not available', b: 'OIDC, SAML 2.0, LDAP; self-hosted needs HA mode', sources: [{ label: 'Downloads', url: 'https://openobserve.ai/downloads/' }, { label: 'Pricing', url: 'https://openobserve.ai/pricing/' }] },
 		{ cap: 'SCIM', obzly: 'Included', a: 'Not documented', b: 'Not documented', sources: [] },
 		{ cap: 'RBAC and audit log', obzly: 'Per-project roles, teams, audit log with CSV export', a: 'Every user has full access; basic logging only', b: 'Custom roles, 365-day audit trail; self-hosted needs HA', sources: [{ label: 'RBAC', url: 'https://openobserve.ai/docs/user-guide/identity-and-access-management/role-based-access-control/' }, { label: 'Audit trail', url: 'https://openobserve.ai/docs/user-guide/account-administration/management/audit-trail/' }, { label: 'Downloads', url: 'https://openobserve.ai/downloads/' }] },
@@ -77,7 +77,7 @@ const page: ToolPage = {
 		{ q: 'Is Obzly a free alternative to OpenObserve?', a: "Obzly is Apache 2.0 with every feature included, and you pay only for the infrastructure you run it on. OpenObserve's open-source edition is free too, but SSO, custom roles and the audit trail are in Enterprise, which is free up to 50 GB a day." },
 		{ q: 'Do Obzly and OpenObserve store data the same way?', a: 'Closely. Both write Parquet to S3, Google Cloud Storage, Azure Blob or MinIO. OpenObserve can also run as one binary with SQLite and local disk; Obzly always needs Postgres and Valkey.' },
 		{ q: 'Can I move OpenObserve dashboards to Obzly?', a: "Partly. Obzly imports OpenObserve dashboard JSON. Panels and layout come across, and you add each panel's query." },
-		{ q: 'What does OpenObserve have that Obzly lacks?', a: 'Real-user monitoring with session replay, profiles, scripted browser tests, SAML and LDAP in Enterprise, and a managed cloud.' },
+		{ q: 'What does OpenObserve have that Obzly lacks?', a: 'Session replay, profiles, scripted browser tests, SAML and LDAP in Enterprise, and a managed cloud.' },
 	],
 	sources: [
 		{ url: 'https://openobserve.ai/downloads/', label: 'openobserve.ai/downloads', what: 'features by edition' },

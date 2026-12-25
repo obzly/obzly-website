@@ -6,6 +6,7 @@ import cost from '../assets/shots/cost.webp';
 import dashboards from '../assets/shots/dashboards.webp';
 import infrastructure from '../assets/shots/infrastructure.webp';
 import logs from '../assets/shots/logs.webp';
+import rum from '../assets/shots/real-users.webp';
 import synthetics from '../assets/shots/synthetics.webp';
 import traces from '../assets/shots/traces.webp';
 import { breadcrumbs } from '../seo/site';
@@ -17,7 +18,7 @@ const widths = [640, 960, 1400, 1900];
 
 <Marketing
 	title="Observability platform features: logs, traces, metrics · Obzly"
-	description="Logs, traces, metrics, web analytics, synthetics, infrastructure, cloud cost and posture, dashboards, alerts and MCP in the open-source Obzly image."
+	description="Logs, traces, metrics, real user monitoring, synthetics, infrastructure, cloud cost and posture, dashboards, alerts and MCP in the open-source Obzly image."
 	current="features"
 	structuredData={[breadcrumbs([{ name: 'Obzly', path: '/' }, { name: 'Platform' }])]}
 >
@@ -28,7 +29,7 @@ const widths = [640, 960, 1400, 1900];
 			<p class="lede">Nothing on this page needs a license key or a paid plan. The screens are from the live demo, on sample data.</p>
 			<nav class="jump" aria-label="Feature sections">
 				<a href="#logs">Logs</a><a href="#traces">Traces</a><a href="#metrics">Metrics</a>
-				<a href="#synthetics">Synthetics</a><a href="#infrastructure">Infrastructure</a><a href="#cloud">Cost &amp; posture</a>
+				<a href="#real-users">Real users</a><a href="#synthetics">Synthetics</a><a href="#infrastructure">Infrastructure</a><a href="#cloud">Cost &amp; posture</a>
 				<a href="#dashboards">Dashboards &amp; Alerts</a><a href="#ai">AI observability &amp; MCP</a><a href="#enterprise">Enterprise</a>
 			</nav>
 		</div>
@@ -141,13 +142,43 @@ const widths = [640, 960, 1400, 1900];
 			</div>
 		</article>
 
+		<article class="feat" id="real-users">
+			<div class="txt">
+				<div class="eyebrow">Real users</div>
+				<h2>See your website the way visitors do</h2>
+				<ul>
+					<li><b>Web Vitals</b> from visitors' own browsers: LCP, INP and CLS by page, browser, device, country and release, against the period before.</li>
+					<li><b>What makes a page slow</b>: the element behind its LCP, and how long the server, download and rendering took.</li>
+					<li><b>JavaScript errors</b> in groups, with the stack, the browsers and releases they hit, and sample sessions.</li>
+					<li><b>Slow and failing requests</b>, with an optional link to the backend trace.</li>
+					<li><b>Sessions</b>: the pages, requests and errors of one visit, in order.</li>
+					<li><b>Works with a private Site</b>: visitors reach one public host name that serves only the script and its data.</li>
+				</ul>
+			</div>
+			<div class="specimen">
+				<div class="lbl">One script tag · about 11 KB gzipped</div>
+				<pre>&lt;script <span class="k">async</span> <span class="k">crossorigin</span>=<span class="s">"anonymous"</span>
+  <span class="k">src</span>=<span class="s">"https://rum.harborline.example/rum/v1/obzly-rum.js"</span>
+  <span class="k">data-key</span>=<span class="s">"obz_rum_…"</span>&gt;&lt;/script&gt;</pre>
+				<div class="lbl">Privacy</div>
+				<div class="mini">
+					<div class="row"><span class="dot up"></span><span class="nm">Cookies</span><span class="v">none</span></div>
+					<div class="row"><span class="dot up"></span><span class="nm">IP addresses</span><span class="v">not stored</span></div>
+					<div class="row"><span class="dot up"></span><span class="nm">Ids and emails in addresses</span><span class="v">masked</span></div>
+					<div class="row"><span class="dot up"></span><span class="nm">Consent</span><span class="v">can wait for it</span></div>
+				</div>
+				<p class="lede" style="font-size:0.95rem">No session replay. <a href="/docs/how-to/real-user-monitoring/">Set it up</a></p>
+			</div>
+			<figure class="fshot"><Image src={rum} alt="Obzly Real users overview with Web Vitals, page views and the slowest pages of a sample shop" widths={widths} sizes={sizes} loading="lazy" /></figure>
+		</article>
+
 		<article class="feat" id="synthetics">
 			<div class="txt">
 				<div class="eyebrow">Synthetics</div>
 				<h2>Know an endpoint is down before your users do</h2>
 				<ul>
 					<li><b>Checks</b>: HTTP with assertions on status, latency, headers and JSON; TLS certificates (expiry, chain, protocol, self-signed allowed per monitor); TCP; DNS; ICMP.</li>
-					<li><b>Browser checks</b>: load a page in Chromium, track Web Vitals and keep a screenshot when a run fails.</li>
+					<li><b>Browser checks</b>: load a page in Chromium, track Web Vitals and keep a screenshot when a run fails, or of every run.</li>
 					<li><b>Your own locations</b>: <code>obzly-probe</code> runs as a Linux service, a container or a Helm release, inside your network or out on the internet.</li>
 					<li><b>Probe groups</b>: several instances per location share the monitors. If one stops, the others take over within a minute.</li>
 					<li><b>Test</b> runs an unsaved monitor from every location in seconds, with a timing waterfall from DNS to transfer.</li>

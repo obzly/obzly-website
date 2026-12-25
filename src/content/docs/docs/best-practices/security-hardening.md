@@ -71,6 +71,11 @@ Add the new service account names to each role's trust policy before you switch 
 **Let the load balancer reach port `4005` and nothing else.** The metrics port `9464` has no sign-in,
 and `4319` serves query results.
 
+**Publish only the RUM host to website visitors.** If you use
+[real user monitoring](/docs/how-to/real-user-monitoring/#1-publish-the-paths-visitors-need), give it a host
+name of its own, set `RUM_PUBLIC_HOSTS`, and let the public load balancer route that name and no other.
+Obzly itself can stay private.
+
 **Check that your network policies are enforced.** The chart creates policies for the brokers,
 queriers and bundled Valkey, but a cluster without an enforcing CNI ignores them silently. Test it:
 
@@ -175,7 +180,7 @@ Release images are signed with [Sigstore](https://www.sigstore.dev). Check the s
 deploy or copy an image to your own registry:
 
 ```bash
-VERSION=v1.3.6
+VERSION=v1.3.7
 cosign verify "ghcr.io/obzly/obzly:${VERSION}" \
   --certificate-identity "https://github.com/obzly/obzly/.github/workflows/release.yml@refs/tags/${VERSION}" \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
@@ -195,6 +200,7 @@ that age, and export CSV files to a place Obzly's admins can't change.
 - [ ] Master key supplied from a secret manager, old key retired, separate backup
 - [ ] Each tier reads its own Secret; NATS and querier tokens differ
 - [ ] Only `443` is reachable from outside; network policies tested
+- [ ] With RUM: the public load balancer answers only the RUM host name
 - [ ] TLS on `4317` if it is reachable; TLS to Postgres and Valkey
 - [ ] One API key per source; read scope only on reader keys; unused keys removed
 - [ ] OIDC with group mapping; verified email required; few global admins

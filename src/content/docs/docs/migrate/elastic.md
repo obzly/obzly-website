@@ -18,8 +18,9 @@ Elastic is ahead in all of these:
   and upper and lower case matter.
 - **Machine learning**: anomaly detection, forecasting and log categorisation. Obzly groups logs into
   patterns and alerts on new or spiking ones, and that is all.
-- [User Experience](https://www.elastic.co/docs/solutions/observability/applications/user-experience)
-  (RUM) and [Universal Profiling](https://www.elastic.co/docs/solutions/observability/infra-and-hosts/universal-profiling).
+- [Universal Profiling](https://www.elastic.co/docs/solutions/observability/infra-and-hosts/universal-profiling).
+- **Custom data from the browser.** Obzly has [real user monitoring](/docs/how-to/real-user-monitoring/), but
+  it needs Obzly's own script and has no source maps, custom attributes or user ids.
 - **Scripted browser monitors.** Obzly's browser check opens one page.
 - **SAML and Kerberos** sign-in. Obzly supports OIDC only.
 - **A managed service**, and Elastic's large catalogue of integrations and connectors.

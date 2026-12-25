@@ -12,7 +12,7 @@ const page: ToolPage = {
 	summary:
 		'New Relic is a hosted platform for logs, metrics, traces, browser and mobile monitoring, and synthetics. You pay for the data you send and for each full or core user. Obzly covers logs, metrics and traces on your own infrastructure, with no per-user or per-GB bill.',
 	cardObzly: 'your data must stay on your infrastructure, for any number of users',
-	cardThem: 'you want a managed service with RUM, session replay and scripted browsers',
+	cardThem: 'you want a managed service with session replay and scripted browsers',
 	chooseObzly: [
 		'all your telemetry must stay on infrastructure you control; with New Relic, only logs can, through Federated Logs;',
 		'you want everyone on the team to have full access without paying per user;',
@@ -22,7 +22,7 @@ const page: ToolPage = {
 	],
 	chooseThem: [
 		"you don't want to run anything: New Relic hosts your data in the US, the EU or Japan, and the free edition takes 100 GB a month;",
-		"you need browser and mobile monitoring with session replay, or code-level profiling, which Obzly doesn't have;",
+		"you need session replay, mobile app monitoring or code-level profiling, which Obzly doesn't have;",
 		'you need scripted browser journeys from public locations: Obzly loads a single page, from probes you host;',
 		'you want APM agents that instrument your code, and 800+ ready-made integrations;',
 		"you need SAML, which Obzly doesn't support, or a vendor with FedRAMP Moderate and HIPAA eligibility (Enterprise with Data Plus).",
@@ -50,7 +50,7 @@ const page: ToolPage = {
 		{ cap: 'Alerting', obzly: 'Webhook, Slack, PagerDuty, email', a: 'Email, Slack, PagerDuty, Teams, ServiceNow, Jira, webhook and more', b: 'Same', sources: [{ label: 'Notification integrations', url: 'https://docs.newrelic.com/docs/alerts/get-notified/notification-integrations/' }] },
 		{ cap: 'Synthetic checks', obzly: 'HTTP, TLS, TCP, DNS, ICMP, API flows; opt-in Chromium page loads, no clicks', a: 'Ping, API, certificate, broken links, simple, step and scripted browser', b: 'Public and private locations; 500 checks on Free, then $0.005 each', sources: [{ label: 'Synthetic monitoring', url: 'https://docs.newrelic.com/docs/synthetics/synthetic-monitoring/using-monitors/intro-synthetic-monitoring/' }, { label: 'Private locations', url: 'https://docs.newrelic.com/docs/synthetics/synthetic-monitoring/private-locations/private-locations-overview-monitor-internal-sites-add-new-locations/' }, { label: 'Pricing', url: 'https://newrelic.com/pricing' }] },
 		{ cap: 'Infrastructure inventory', obzly: 'Clusters to containers, plus AWS and Azure resources', a: 'All entities view, Kubernetes cluster explorer, host inventory', b: 'Same', sources: [{ label: 'Entities', url: 'https://docs.newrelic.com/docs/new-relic-solutions/new-relic-one/core-concepts/new-relic-explorer-view-performance-across-apps-services-hosts/' }, { label: 'Cluster explorer', url: 'https://docs.newrelic.com/docs/kubernetes-pixie/kubernetes-integration/understand-use-data/kubernetes-cluster-explorer/' }] },
-		{ cap: 'RUM and profiling', obzly: 'Neither', a: 'Browser monitoring with session replay; real-time profiling for Java', b: 'Thread profiler for more languages, on demand', sources: [{ label: 'Session replay', url: 'https://docs.newrelic.com/docs/browser/browser-monitoring/browser-pro-features/session-replay/get-started/' }, { label: 'Java profiling', url: 'https://docs.newrelic.com/docs/apm/agents/java-agent/features/real-time-profiling-java-using-jfr-metrics/' }, { label: 'Thread profiler', url: 'https://docs.newrelic.com/docs/apm/apm-ui-pages/events/thread-profiler-tool/' }] },
+		{ cap: 'RUM and profiling', obzly: 'RUM for websites, no session replay; no profiling', a: 'Browser monitoring with session replay; real-time profiling for Java', b: 'Thread profiler for more languages, on demand', sources: [{ label: 'Session replay', url: 'https://docs.newrelic.com/docs/browser/browser-monitoring/browser-pro-features/session-replay/get-started/' }, { label: 'Java profiling', url: 'https://docs.newrelic.com/docs/apm/agents/java-agent/features/real-time-profiling-java-using-jfr-metrics/' }, { label: 'Thread profiler', url: 'https://docs.newrelic.com/docs/apm/apm-ui-pages/events/thread-profiler-tool/' }] },
 		{ cap: 'AI observability', obzly: 'Claude Code, Codex and Gemini CLIs, LLM apps and agents, with budgets', a: 'LLM calls, agents and tools, with tokens and cost', b: 'Same', sources: [{ label: 'AI observability', url: 'https://newrelic.com/platform/ai-observability' }] },
 		{ cap: 'SSO', obzly: 'OIDC with any provider; no SAML', a: 'Not in the Free edition', b: 'SAML on paid editions', sources: [{ label: 'SAML and SCIM', url: 'https://docs.newrelic.com/docs/accounts/accounts-billing/new-relic-one-user-management/introduction-saml-scim/' }] },
 		{ cap: 'SCIM', obzly: 'Included', a: 'Not in Free or Standard', b: 'Pro and Enterprise', sources: [{ label: 'Authentication domains', url: 'https://docs.newrelic.com/docs/accounts/accounts-billing/new-relic-one-user-management/authentication-domains-saml-sso-scim-more/' }] },
@@ -79,7 +79,7 @@ const page: ToolPage = {
 		{ q: 'Is Obzly a free alternative to New Relic?', a: "Yes. Obzly is Apache 2.0 with every feature included, and there is no charge per user or per GB. You pay for the infrastructure you run it on. New Relic's free edition includes 100 GB a month and one full platform user." },
 		{ q: 'Can I host New Relic myself?', a: 'No. New Relic is SaaS, hosted in the US, the EU or Japan. Federated Logs can keep log data in an S3 bucket in your AWS account, but metrics, traces and events stay in New Relic.' },
 		{ q: 'Can I move New Relic dashboards to Obzly?', a: "Not automatically. New Relic dashboards use NRQL, which Obzly doesn't run. Rebuild the charts you use with PromQL for metrics and search or SQL for logs." },
-		{ q: 'What does New Relic have that Obzly lacks?', a: 'Browser and mobile monitoring with session replay, code-level profiling, scripted browser monitors from public locations, SAML, and a managed service.' },
+		{ q: 'What does New Relic have that Obzly lacks?', a: 'Session replay and mobile app monitoring, code-level profiling, scripted browser monitors from public locations, SAML, and a managed service.' },
 	],
 	sources: [
 		{ url: 'https://newrelic.com/pricing', label: 'newrelic.com/pricing', what: 'editions, users and data prices' },

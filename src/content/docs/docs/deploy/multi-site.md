@@ -209,6 +209,10 @@ crawlers, exclude that path from those rules. Limits are `INGEST_RELAY_MAX_MB` a
 `INGEST_RELAY_REQUESTS_PER_SECOND` (see [Configuration](/docs/reference/configuration/#multi-site)).
 Probes and collectors still send to the Site directly.
 
+Visitors' browsers use the control plane too, for [real user
+monitoring](/docs/how-to/real-user-monitoring/) (from v1.3.7). That is a separate switch, **Visitor data
+(RUM)**, with its own public host name and limits.
+
 ## Operating multi-site
 
 - **Upgrades**: upgrade each Site first and the control plane last. The control plane ships the UI

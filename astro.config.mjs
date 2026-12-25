@@ -87,6 +87,7 @@ export default defineConfig({
 						'docs/how-to/grafana-promql',
 						'docs/how-to/alerts',
 						'docs/how-to/incidents',
+						'docs/how-to/real-user-monitoring',
 						'docs/how-to/synthetics',
 						'docs/how-to/infrastructure',
 						'docs/how-to/cloud-connections',

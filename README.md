@@ -65,6 +65,7 @@ update the page here.
 | `deploy/probe` | `deploy/probe/`, `deploy/helm/obzly-probe/`, `docs/configuration.md` |
 | `how-to/kubernetes-otel-collector` | `frontend/src/features/projects/ui/kubernetesOtelConfig.ts`, `deploy/kubernetes/obi/README.md` |
 | `how-to/synthetics` | `docs/SYNTHETICS.md`, `docs/examples/synthetics-checks.yaml` |
+| `how-to/real-user-monitoring` | `docs/RUM.md`, `deploy/README.md` (Publishing RUM to website visitors), `deploy/helm/obzly/README.md` (Visitor data) |
 | `how-to/infrastructure` | `docs/INFRASTRUCTURE.md` |
 | `how-to/cloud-connections` | `docs/INFRASTRUCTURE.md`, `deploy/cloud/` |
 | `how-to/grafana-promql` | `README.md` (Metrics, Attribute names) |

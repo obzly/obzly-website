@@ -36,6 +36,7 @@ and notification channels (see [below](#email-and-notification-channels)).
 | `ADMIN_EMAIL` | `admin` (`superadmin` on a control plane) | The bootstrap super-admin's login. Changing it renames the existing account |
 | `PUBLIC_URL` | from the request | The browser-facing origin, for example `https://obzly.harborline.example`. Used for OAuth metadata and tokens for MCP clients, links in MCP results, and the link in invite emails: without it no invite email is sent, and the inviter shares the link instead. **Required on a control plane**, where it is also the `iss` of every assertion it signs |
 | `TRUSTED_PROXIES` | none | CIDRs of load balancers whose `X-Forwarded-For` is trusted. Set it behind any proxy |
+| `RUM_PUBLIC_HOSTS` | none | From v1.3.7. Comma-separated host names published to website visitors for [real user monitoring](/docs/how-to/real-user-monitoring/), on a control plane or a single install. On them only the RUM script, its data paths and the health check answer; sign-in, the API and the UI are `404`. Names only, and never `PUBLIC_URL`'s own: anything else stops the start. The public load balancer must route only these names to Obzly |
 | `SHUTDOWN_DRAIN_SECONDS` | `0` | Seconds an HTTP replica keeps serving after SIGTERM with readiness failing. Use `15` behind a load balancer |
 | `SHUTDOWN_REQUEST_GRACE_SECONDS` | `180` | Then, after flushing its buffered rows, how long a stopping replica lets running requests finish (a Logs query runs up to 170 s). Set the pod's termination grace above drain + this + 45 s, for example 240 |
 | `SELF_TRACING_SAMPLE_RATE` | `0.01` | Fraction of the replica's own requests and background passes traced into the system project. `0` turns it off |
@@ -201,7 +202,7 @@ Both are set up in **Obzly settings → Notifications & alerting**, not in the e
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `SYNTHETICS_SCREENSHOT_RETENTION_DAYS` | `14` | Browser monitors' failure screenshots older than this are deleted; a project also keeps at most its newest 2000 |
+| `SYNTHETICS_SCREENSHOT_RETENTION_DAYS` | `14` | Browser monitors' screenshots older than this are deleted; a project also keeps at most its newest 2000 of failed runs and 2000 of passed ones |
 | `INVENTORY_RETENTION_DAYS` | `30` | An asset not seen for this many days is dropped from [Infrastructure](/docs/how-to/infrastructure/). Terminated pods and containers go after 24 hours, and deleted workloads after 7 days |
 | `INVENTORY_MAX_ASSETS_PER_PROJECT` | `50000` | Past this many assets in a project, the least recently seen are dropped, with a warning in the worker log |
 

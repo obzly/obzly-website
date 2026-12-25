@@ -3,7 +3,7 @@ title: Upgrade
 description: Check that it is safe to upgrade, roll out in the right order, and roll back one release if needed.
 ---
 
-<!-- Source: obzly/docs/runbooks/upgrade.md, obzly/docs/releases/v1.1.0.md, obzly/docs/releases/v1.2.0.md, obzly/docs/releases/v1.3.6.md -->
+<!-- Source: obzly/docs/runbooks/upgrade.md, obzly/docs/releases/v1.1.0.md, obzly/docs/releases/v1.2.0.md, obzly/docs/releases/v1.3.6.md, obzly/docs/releases/v1.3.7.md -->
 
 Obzly rolls forward one version at a time and can roll back one. **Obzly settings → Updates** (or
 `GET /api/v1/system/upgrade-status`, for admins) tells you whether it is safe to deploy the next
@@ -30,6 +30,25 @@ Warnings don't block an upgrade:
   durable);
 - broker replicas behind (roll brokers one at a time);
 - a failed integrity audit (run `reconcile`; see [Backup & restore](/docs/operations/backup-restore/)).
+
+## Upgrading to v1.3.7
+
+v1.3.7 adds [real user monitoring](/docs/how-to/real-user-monitoring/) (RUM) and screenshots of every
+browser check, and fixes merges, the log volume chart and uploads to Google Cloud Storage. **Upgrade the
+Sites first, in each one the workers before the API**, then the control plane, then the probes. Migrations
+run on start.
+
+| Change | Who is affected | What to do |
+| --- | --- | --- |
+| **Real user monitoring** is off until a project admin adds a web app | Projects that want it | Add web apps only after the whole upgrade: an older worker stores visitor data as logs |
+| **MCP tokens and apps with every toolset** (from before v1.2.5) can read visitor sessions | Projects that add a web app | Edit the tokens to leave `rum` out; disconnect the apps and connect them again |
+| **Merges given up on** after three tries are tried again over the first day | Installs with failed merges | Expect more compaction work that day |
+| **A project with web apps stores more**: visitor events have the same quotas as its logs, counted beside them | Projects that add a web app | Plan for up to twice the storage |
+| **Screenshots of every run** are off until you choose them | Browser monitors | Nothing. They need the Site, the control plane and the probe on v1.3.7 |
+
+**Before you roll back to v1.3.6**, turn the web apps off, take the RUM host name off the public load
+balancer (v1.3.6 would serve the sign-in page on it), and let the ingest buffer drain. While a Site runs
+v1.3.6, stored visitor data doesn't expire.
 
 ## Upgrading to v1.3.6
 
@@ -346,6 +365,9 @@ None of these is needed, and each is safe to do later on its own:
 
 ## Releases that need action
 
+- **v1.3.7** (real user monitoring, screenshots of every run, fixes): see
+  [Upgrading to v1.3.7](#upgrading-to-v137). New migrations. Upgrade workers before the API, and add web
+  apps last.
 - **v1.3.6** (Google Cloud Storage, Azure Blob, fixes): see
   [Upgrading to v1.3.6](#upgrading-to-v136). No migrations. Upgrade the control plane too if browser
   logs use its relay.

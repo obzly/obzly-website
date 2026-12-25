@@ -21,7 +21,7 @@ const page: ToolPage = {
 	chooseThem: [
 		'you depend on full-text search across logs: Elasticsearch is a mature search engine, and ES|QL handles ad-hoc analysis;',
 		'you want built-in machine learning: anomaly detection, log categorisation and forecasting (paid tiers);',
-		"you need RUM or eBPF continuous profiling (Enterprise), which Obzly doesn't have, or scripted browser monitors: Obzly's browser checks only load one page;",
+		"you need eBPF continuous profiling (Enterprise), which Obzly doesn't have, or scripted browser monitors: Obzly's browser checks only load one page;",
 		'you want a managed service: Elastic Cloud Serverless runs in 34 regions across AWS, Azure and GCP;',
 		"you need SAML or Kerberos, which Obzly doesn't support, or Elastic's large catalogue of integrations and alert connectors.",
 	],
@@ -49,7 +49,7 @@ const page: ToolPage = {
 		{ cap: 'Alerting', obzly: 'Webhook, Slack, PagerDuty, email', a: 'Rules included; only Server Log and Index connectors', b: 'Email, webhook, Slack, PagerDuty, Teams and more', sources: [{ label: 'Subscriptions', url: 'https://www.elastic.co/subscriptions' }, { label: 'Connectors', url: 'https://www.elastic.co/docs/reference/kibana/connectors-kibana' }] },
 		{ cap: 'Synthetic checks', obzly: 'HTTP, TLS, TCP, DNS, ICMP, API flows; opt-in Chromium page loads, no clicks', a: 'HTTP, TCP, ICMP and browser from private locations', b: "Adds Elastic's managed locations (Cloud only)", sources: [{ label: 'Private locations', url: 'https://www.elastic.co/docs/solutions/observability/synthetics/monitor-resources-on-private-networks' }, { label: 'Subscriptions', url: 'https://www.elastic.co/subscriptions' }] },
 		{ cap: 'Infrastructure inventory', obzly: 'Clusters to containers, plus AWS and Azure resources', a: 'Hosts, pods, containers and AWS resources', b: 'Same', sources: [{ label: 'Infrastructure inventory', url: 'https://www.elastic.co/docs/solutions/observability/infra-and-hosts/view-infrastructure-metrics-by-resource-type' }] },
-		{ cap: 'RUM and profiling', obzly: 'Neither', a: 'RUM (User Experience); no profiling', b: 'Universal Profiling: Enterprise, not on Serverless', sources: [{ label: 'User Experience', url: 'https://www.elastic.co/docs/solutions/observability/applications/user-experience' }, { label: 'Universal Profiling', url: 'https://www.elastic.co/docs/solutions/observability/infra-and-hosts/universal-profiling' }] },
+		{ cap: 'RUM and profiling', obzly: 'RUM for websites, no session replay; no profiling', a: 'RUM (User Experience); no profiling', b: 'Universal Profiling: Enterprise, not on Serverless', sources: [{ label: 'User Experience', url: 'https://www.elastic.co/docs/solutions/observability/applications/user-experience' }, { label: 'Universal Profiling', url: 'https://www.elastic.co/docs/solutions/observability/infra-and-hosts/universal-profiling' }] },
 		{ cap: 'SSO', obzly: 'OIDC with any provider; no SAML', a: 'Not available in Basic', b: 'SAML, OIDC, Kerberos, JWT: Platinum or Enterprise', sources: [{ label: 'Subscriptions', url: 'https://www.elastic.co/subscriptions' }, { label: 'Cloud SAML', url: 'https://www.elastic.co/docs/deploy-manage/users-roles/cloud-organization/configure-saml-authentication' }] },
 		{ cap: 'SCIM', obzly: 'Included', a: 'Not supported', b: 'Not supported', sources: [{ label: 'Cloud SAML', url: 'https://www.elastic.co/docs/deploy-manage/users-roles/cloud-organization/configure-saml-authentication' }] },
 		{ cap: 'RBAC and audit log', obzly: 'Per-project roles, teams, audit log with CSV export', a: 'Role-based access; no audit log', b: 'Audit log Gold and up; none on Serverless yet', sources: [{ label: 'Subscriptions', url: 'https://www.elastic.co/subscriptions' }, { label: 'Serverless differences', url: 'https://www.elastic.co/docs/deploy-manage/deploy/elastic-cloud/differences-from-other-elasticsearch-offerings' }] },
@@ -69,7 +69,7 @@ const page: ToolPage = {
 		{ q: 'Is Obzly a free alternative to Elastic?', a: "Obzly is Apache 2.0 with every feature included, and you pay only for the infrastructure you run it on. Elastic's free Basic tier has no SSO, audit log or searchable snapshots, and alerts only to a server log or an index." },
 		{ q: 'Does Obzly use Elasticsearch?', a: 'No. Obzly stores logs, metrics and traces as Parquet in object storage, and uses Postgres and Valkey next to its own image.' },
 		{ q: 'Can I move Kibana dashboards to Obzly?', a: "No. Obzly doesn't import Kibana dashboards. Recreate the panels you use with PromQL for metrics and search or SQL for logs." },
-		{ q: 'Where is Elastic ahead?', a: 'Full-text search, built-in machine learning, real-user monitoring, scripted browser monitors, profiling, SAML and a managed service in many regions.' },
+		{ q: 'Where is Elastic ahead?', a: 'Full-text search, built-in machine learning, scripted browser monitors, profiling, SAML and a managed service in many regions.' },
 	],
 	sources: [
 		{ url: 'https://www.elastic.co/subscriptions', label: 'elastic.co/subscriptions', what: 'features by subscription tier' },

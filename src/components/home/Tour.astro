@@ -6,6 +6,7 @@ import dashboards from '../../assets/shots/dashboards.webp';
 import logs from '../../assets/shots/logs.webp';
 import traces from '../../assets/shots/traces.webp';
 import infrastructure from '../../assets/shots/infrastructure.webp';
+import rum from '../../assets/shots/real-users.webp';
 import synthetics from '../../assets/shots/synthetics.webp';
 import cost from '../../assets/shots/cost.webp';
 import posture from '../../assets/shots/posture.webp';
@@ -16,6 +17,7 @@ const views = [
 	{ id: 'logs', name: 'Logs', img: logs, title: 'Search with a query builder or SQL', text: 'Full-text and field search, live tail, patterns and anomalies across every source.', alt: 'Obzly Logs explorer with a volume chart by level above matching log lines', href: '/features/#logs' },
 	{ id: 'traces', name: 'Traces', img: traces, title: 'Follow a request end to end', text: 'Latency and errors for each route, with a waterfall beside the list.', alt: 'Obzly trace list with latency and status for each request', href: '/features/#traces' },
 	{ id: 'infrastructure', name: 'Infrastructure', img: infrastructure, title: 'Every asset, with its health', text: 'Clusters, hosts, pods and cloud resources, built from data you already send.', alt: 'Obzly Infrastructure overview with asset counts and health', href: '/features/#infrastructure' },
+	{ id: 'real-users', name: 'Real users', img: rum, title: 'Page speed as visitors see it', text: 'Web Vitals, JavaScript errors, slow requests and sessions from their own browsers.', alt: 'Obzly Real users overview with Web Vitals and page views of a sample shop', href: '/features/#real-users' },
 	{ id: 'synthetics', name: 'Synthetics', img: synthetics, title: 'Uptime from your own locations', text: 'HTTP, TLS, TCP, DNS, ICMP and browser checks, run by probes you place.', alt: 'Obzly Synthetics overview with uptime and response time per monitor', href: '/features/#synthetics' },
 	{ id: 'cost', name: 'Cloud cost', img: cost, title: 'Know what your cloud costs, and why', text: 'Daily spend, forecasts, budgets, anomalies and savings for AWS and Azure.', alt: 'Obzly Cloud cost summary with daily spend and a forecast', href: '/features/#cloud' },
 	{ id: 'posture', name: 'Posture', img: posture, title: 'Security findings with fix steps', text: 'Score accounts against AWS and Azure benchmarks, and track what is resolved.', alt: 'Obzly Security posture with scores per standard', href: '/features/#cloud' },

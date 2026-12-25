@@ -147,7 +147,7 @@ export const ROWS: { cap: string; cells: Cell[] }[] = [
 	{
 		cap: 'RUM and profiling',
 		cells: [
-			['no', 'Neither'],
+			['part', 'RUM, no replay; no profiling'],
 			['part', 'RUM in Cloud; Pyroscope'],
 			['part', 'RUM; profiling Enterprise'],
 			['yes', 'RUM, replay, profiling'],

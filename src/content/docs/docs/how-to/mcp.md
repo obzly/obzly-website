@@ -79,13 +79,15 @@ some toolsets. The scope only narrows: a token never reaches more than your acco
 | `posture` | The posture tools and saved posture views |
 | `ai_usage` | `ai_usage_overview`, `ai_budget_status` |
 | `web_analytics` | `web_analytics_report` |
+| `rum` (Real users, from v1.3.7) | `rum_apps`, `rum_overview`, `rum_pages`, `rum_errors`, `rum_error`, `rum_sessions`, `rum_session` |
 | `write` | The [write tools](#write-tools) |
 
 - **New tokens and app connections get `core` only**, unless you pick more. An assistant that uses
-  cost, posture, inventory, synthetics, dashboard, incident, AI usage or web analytics tools needs
-  a token with that toolset.
-- **Tokens and apps from before v1.2.5** keep every tool, with no Site or project limit. Edit one to
-  narrow it.
+  cost, posture, inventory, synthetics, dashboard, incident, AI usage, web analytics or
+  real user tools needs a token with that toolset.
+- **Tokens and apps from before v1.2.5** keep every tool, with no Site or project limit. That includes
+  new ones: from v1.3.7 they can read visitor sessions. Edit a token to narrow it; disconnect an app
+  and connect it again.
 - A tool outside the token's toolsets isn't listed, and calling it returns an error naming its
   toolset. A call to a Site or project outside the scope is refused before it reaches the Site.
 - `?toolsets=cost,posture` on the `/mcp` URL narrows one connection further (`all` means everything
@@ -143,6 +145,20 @@ Every tool below is read-only. On a [multi-site](#multi-site) control plane each
 | `log_volume` | Lines per UTC day by service (default 14 days), lines per level over 7 days, today against yesterday, bytes per line and the noisiest patterns. For cost and noise questions |
 | `log_health_map` | Lines, error and warning lines per service, Kubernetes workload or host, with each tile's lines 24 hours earlier. At most 150 tiles |
 | `web_analytics_report` | [Web analytics](/docs/how-to/web-analytics/) from a project's access logs: requests, visitors, failures, top pages, 404s, referrers, browsers, countries and status codes, against the window before |
+
+### Real users
+
+From v1.3.7, for projects with [real user monitoring](/docs/how-to/real-user-monitoring/):
+
+| Tool | What it returns |
+| --- | --- |
+| `rum_apps` | The web apps, their last event and what was refused today |
+| `rum_overview` | One web app's traffic, Web Vitals and errors against the time before |
+| `rum_pages` | Its pages, or one page in detail |
+| `rum_errors`, `rum_error` | The error groups, and one group's stack, browsers and releases |
+| `rum_sessions`, `rum_session` | The latest visits, and what happened in one |
+
+Text that came from visitors is marked as untrusted.
 
 ### Traces and services
 

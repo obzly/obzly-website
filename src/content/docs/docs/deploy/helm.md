@@ -150,6 +150,8 @@ acknowledged batches stay on the broker volumes. See the
   enforces NetworkPolicy.
 - **`metrics.serviceMonitor`**: a Prometheus Operator PodMonitor for every tier. See
   [Monitoring Obzly](/docs/operations/monitoring/).
+- **`config.rumPublicHosts`**: the host name you publish to website visitors for
+  [real user monitoring](/docs/how-to/real-user-monitoring/#kubernetes).
 - **`config.publicUrl`**: the address users reach Obzly at, for [MCP](/docs/how-to/mcp/) clients'
   OAuth.
 

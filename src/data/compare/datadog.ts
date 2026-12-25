@@ -11,7 +11,7 @@ const page: ToolPage = {
 	summary:
 		'Datadog is a hosted platform. You run its Agent or an OpenTelemetry Collector on your hosts, and Datadog stores and processes the data in the site you choose. Obzly covers logs, metrics and traces in one system that runs on your own infrastructure, so the data stays where you run it.',
 	cardObzly: 'your data must stay on your infrastructure',
-	cardThem: 'you want a fully managed service with RUM and profiling',
+	cardThem: 'you want a fully managed service with session replay and profiling',
 	chooseObzly: [
 		'all your telemetry must stay on infrastructure you control; with Datadog, only logs can, through BYOC Logs;',
 		'you want an Apache 2.0 product with no per-host or per-GB bill, and pay only for the infrastructure you run;',
@@ -21,7 +21,7 @@ const page: ToolPage = {
 	],
 	chooseThem: [
 		"you don't want to run anything: Datadog operates sites in the US, Germany, the UK, Japan and Australia, plus a FedRAMP High government site;",
-		'you need real-user monitoring, continuous profiling or error tracking with issues you assign and resolve, none of which Obzly has, or scripted browser tests from Datadog-managed locations: Obzly loads a single page, from probes you host;',
+		'you need session replay, RUM for mobile apps, continuous profiling or error tracking with issues you assign and resolve, none of which Obzly has, or scripted browser tests from Datadog-managed locations: Obzly loads a single page, from probes you host;',
 		'you rely on a large integration catalogue: Datadog lists over 1,000 built-in integrations and is far more mature than Obzly here;',
 		'you want a hosted MCP server with ready-made connectors for Claude, ChatGPT, Cursor and Codex; you host the one in Obzly;',
 		"you need SAML, which Obzly doesn't support.",
@@ -49,7 +49,7 @@ const page: ToolPage = {
 		{ cap: 'Alerting', obzly: 'Webhook, Slack, PagerDuty, email', a: 'Monitors notify email, Slack, PagerDuty, Teams, webhooks and more', b: 'Same', sources: [{ label: 'Notifications', url: 'https://docs.datadoghq.com/monitors/notify/' }] },
 		{ cap: 'Synthetic checks', obzly: 'HTTP, TLS, TCP, DNS, ICMP, API flows; opt-in Chromium page loads, no clicks', a: 'API, browser and network path tests; private locations', b: 'Billed per test run', sources: [{ label: 'Synthetic Monitoring', url: 'https://docs.datadoghq.com/synthetics/' }, { label: 'Private locations', url: 'https://docs.datadoghq.com/synthetics/platform/private_locations/' }] },
 		{ cap: 'Infrastructure inventory', obzly: 'Clusters to containers, plus AWS and Azure resources', a: 'Resource Catalog and Kubernetes Explorer', b: 'Same', sources: [{ label: 'Resource Catalog', url: 'https://docs.datadoghq.com/infrastructure/resource_catalog/' }, { label: 'Kubernetes Explorer', url: 'https://docs.datadoghq.com/infrastructure/containers/orchestrator_explorer/' }] },
-		{ cap: 'RUM and profiling', obzly: 'Neither', a: 'RUM, Continuous Profiler and Error Tracking', b: 'Each billed separately', sources: [{ label: 'RUM', url: 'https://docs.datadoghq.com/real_user_monitoring/' }, { label: 'Profiler', url: 'https://docs.datadoghq.com/profiler/' }, { label: 'Error Tracking', url: 'https://docs.datadoghq.com/error_tracking/' }] },
+		{ cap: 'RUM and profiling', obzly: 'RUM for websites, no session replay; no profiling', a: 'RUM, Continuous Profiler and Error Tracking', b: 'Each billed separately', sources: [{ label: 'RUM', url: 'https://docs.datadoghq.com/real_user_monitoring/' }, { label: 'Profiler', url: 'https://docs.datadoghq.com/profiler/' }, { label: 'Error Tracking', url: 'https://docs.datadoghq.com/error_tracking/' }] },
 		{ cap: 'SSO', obzly: 'OIDC with any provider; no SAML', a: 'SAML and Google OAuth; OIDC not supported', b: 'SAML on Pro and Enterprise, not Free', sources: [{ label: 'Infrastructure plans', url: 'https://www.datadoghq.com/pricing/?product=infrastructure' }, { label: 'SAML', url: 'https://docs.datadoghq.com/account_management/saml/' }] },
 		{ cap: 'SCIM', obzly: 'Included', a: 'Microsoft Entra ID and Okta', b: 'Pro, Enterprise and Startup plans', sources: [{ label: 'SCIM', url: 'https://docs.datadoghq.com/account_management/scim/' }] },
 		{ cap: 'RBAC and audit log', obzly: 'Per-project roles, teams, audit log with CSV export', a: 'Three default roles plus custom roles', b: 'Audit Trail: 2% of spend billed annually, 3% month-to-month', sources: [{ label: 'RBAC', url: 'https://docs.datadoghq.com/account_management/rbac/' }, { label: 'Price list', url: 'https://www.datadoghq.com/pricing/list/' }, { label: 'Audit Trail', url: 'https://docs.datadoghq.com/account_management/audit_trail/' }] },
@@ -69,7 +69,7 @@ const page: ToolPage = {
 		{ q: 'Is Obzly a free alternative to Datadog?', a: 'Obzly is Apache 2.0 with every feature included, and you pay only for the infrastructure you run it on. There is no per-host or per-GB bill.' },
 		{ q: 'Can I host Datadog myself?', a: 'Only for logs. BYOC Logs indexes and stores logs in your own Kubernetes cluster and bucket, but metrics, traces and the UI stay in Datadog.' },
 		{ q: 'Can I move Datadog dashboards to Obzly?', a: "Not automatically. Datadog queries don't carry over, so recreate dashboards with PromQL and log search, and turn monitors into Obzly alert rules." },
-		{ q: 'What does Datadog have that Obzly lacks?', a: 'Real-user monitoring, continuous profiling, issue-based error tracking, scripted browser tests from managed locations, SAML, over 1,000 built-in integrations, and nothing to run.' },
+		{ q: 'What does Datadog have that Obzly lacks?', a: 'Session replay and RUM for mobile apps, continuous profiling, issue-based error tracking, scripted browser tests from managed locations, SAML, over 1,000 built-in integrations, and nothing to run.' },
 	],
 	sources: [
 		{ url: 'https://www.datadoghq.com/pricing/list/', label: 'datadoghq.com/pricing/list', what: 'list prices, billed annually' },
