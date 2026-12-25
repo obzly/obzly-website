@@ -139,12 +139,17 @@ checks what a visitor would see. There are no scripted steps such as clicks or s
   (default 30 s, at most 60 s), and what to wait for: the load event, network idle or a CSS selector.
 - **Assertions**, each failing or warning: the page's status, element exists, page text contains,
   title contains, load time, LCP, CLS and no uncaught page errors.
-- **Results:** the usual metrics plus Web Vitals (LCP, FCP, TTFB and CLS). The run's log lists the
+- **Results:** the usual metrics plus Web Vitals (LCP, FCP, TTFB and CLS) of the probe's own visit. For
+  your visitors' numbers, see [real user monitoring](/docs/how-to/real-user-monitoring/). The run's log lists the
   final URL and title, request count, console errors, page errors and failed requests.
-- **Failure screenshots:** a failed run keeps a JPEG of the viewport for 14 days
-  (`SYNTHETICS_SCREENSHOT_RETENTION_DAYS`). A picture can show personal data and can't be redacted,
-  so turn it off per monitor if needed (`browser.screenshot: false`). Anyone who can read the
-  project can see it. The control plane's ingest relay doesn't carry screenshots yet.
+- **Screenshots:** a monitor keeps a JPEG of the viewport when a run fails (the default), on every run
+  (from v1.3.7, `browser.screenshot_every_run: true`) or never (`browser.screenshot: false`). Its page
+  shows the latest one, and each run its own. They are kept for 14 days
+  (`SYNTHETICS_SCREENSHOT_RETENTION_DAYS`), at most 2000 of failed runs and 2000 of passed ones per
+  project. A picture can show personal data and can't be redacted, so choose **Never** for such pages.
+  Anyone who can read the project can see it. The control plane's ingest relay doesn't carry
+  screenshots yet.
+- **Every run** needs the Site, the control plane and the probe on v1.3.7.
 
 ```yaml
 - name: shop-front

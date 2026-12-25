@@ -15,8 +15,11 @@ from its own documentation, read on 22 December 2026.
 Check this list before you plan anything. Datadog is ahead in all of these, and Obzly has nothing to
 replace them:
 
-- [Real user monitoring](https://docs.datadoghq.com/real_user_monitoring/), the
-  [continuous profiler](https://docs.datadoghq.com/profiler/) and
+- Session replay, mobile apps and custom events in
+  [RUM](https://docs.datadoghq.com/real_user_monitoring/). Obzly's
+  [real user monitoring](/docs/how-to/real-user-monitoring/) covers page speed, errors, requests and
+  sessions on websites, with its own script.
+- The [continuous profiler](https://docs.datadoghq.com/profiler/) and
   [Error Tracking](https://docs.datadoghq.com/error_tracking/). [Log patterns](/docs/how-to/explore-logs/)
   group similar errors, but they don't track an issue from open to fixed.
 - Anomaly, forecast, outlier, composite and Watchdog

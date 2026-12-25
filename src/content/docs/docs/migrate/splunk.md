@@ -21,8 +21,10 @@ Splunk is ahead in all of these:
   security, if that is what it does for you, and move observability only.
 - **Indexing at very large scale on your own hardware.** Clustered indexers with SmartStore are far more
   proven than Obzly.
-- **SignalFlow** streaming analytics, [RUM](https://help.splunk.com/en/splunk-observability-cloud/digital-experience-monitoring/real-user-monitoring/introduction-to-splunk-rum)
-  and [AlwaysOn Profiling](https://help.splunk.com/en/splunk-observability-cloud/monitor-application-performance/alwayson-profiling).
+- **SignalFlow** streaming analytics and [AlwaysOn Profiling](https://help.splunk.com/en/splunk-observability-cloud/monitor-application-performance/alwayson-profiling).
+- [**RUM**](https://help.splunk.com/en/splunk-observability-cloud/digital-experience-monitoring/real-user-monitoring/introduction-to-splunk-rum)
+  **for mobile apps.** Obzly's [real user monitoring](/docs/how-to/real-user-monitoring/) is for websites,
+  with its own script.
 - **Scripted browser tests.** Obzly's browser check opens one page.
 - **SAML and LDAP** sign-in. Obzly supports OIDC only.
 

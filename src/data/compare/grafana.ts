@@ -10,7 +10,7 @@ const page: ToolPage = {
 	summary:
 		"Grafana's stack is the most common way to self-host observability: Grafana for dashboards, Loki for logs, Mimir for metrics and Tempo for traces. Obzly covers the same three signals in one system, and it can also sit behind the Grafana you already have.",
 	cardObzly: 'one system instead of four, with SSO, SCIM and audit included',
-	cardThem: 'you need billion-series metrics, scripted browser checks or RUM',
+	cardThem: 'you need billion-series metrics, scripted browser checks or profiling',
 	chooseObzly: [
 		"you'd rather run one system than four, each with its own components and tuning;",
 		'you want SSO, SCIM, fine-grained roles and an audit log without an enterprise license;',
@@ -20,7 +20,7 @@ const page: ToolPage = {
 	],
 	chooseThem: [
 		'you run metrics at very large scale: Mimir is built for over a billion active series;',
-		'you need scripted browser checks, real-user monitoring or continuous profiling: Obzly has neither of the last two, and its browser checks only load one page;',
+		'you need scripted browser checks or continuous profiling: Obzly has no profiling, and its browser checks only load one page;',
 		"you want to query many data sources in place, such as SQL databases, without sending the data anywhere;",
 		'you want a managed service with a free tier (Grafana Cloud);',
 		"you need SAML, which Obzly doesn't support.",
@@ -49,7 +49,7 @@ const page: ToolPage = {
 		{ cap: 'Alerting', obzly: 'Webhook, Slack, PagerDuty, email', a: '20+ contact points', b: 'Same', sources: [{ label: 'Contact points', url: 'https://grafana.com/docs/grafana/latest/alerting/configure-notifications/manage-contact-points/' }] },
 		{ cap: 'Synthetic checks', obzly: 'HTTP, TLS, TCP, DNS, ICMP, API flows; opt-in Chromium page loads, no clicks', a: 'Not available', b: 'Grafana Cloud, incl. browser and private probes', sources: [{ label: 'Synthetic Monitoring', url: 'https://grafana.com/docs/grafana-cloud/testing/synthetic-monitoring/' }] },
 		{ cap: 'Infrastructure inventory', obzly: 'Clusters to containers, plus AWS and Azure resources', a: 'No inventory view', b: 'Entity catalog of services, pods and nodes (Cloud)', sources: [{ label: 'Entity catalog', url: 'https://grafana.com/docs/grafana-cloud/knowledge-graph/troubleshoot-infra-apps/explore-entity-catalog/' }, { label: 'Monitor infrastructure', url: 'https://grafana.com/docs/grafana-cloud/monitor-infrastructure/' }] },
-		{ cap: 'RUM and profiling', obzly: 'Neither', a: 'Pyroscope for profiling', b: 'Frontend Observability (Cloud), Pyroscope', sources: [{ label: 'Frontend Observability', url: 'https://grafana.com/docs/grafana-cloud/monitor-applications/frontend-observability/' }, { label: 'Pyroscope', url: 'https://grafana.com/docs/pyroscope/latest/' }] },
+		{ cap: 'RUM and profiling', obzly: 'RUM for websites, no session replay; no profiling', a: 'Pyroscope for profiling', b: 'Frontend Observability (Cloud), Pyroscope', sources: [{ label: 'Frontend Observability', url: 'https://grafana.com/docs/grafana-cloud/monitor-applications/frontend-observability/' }, { label: 'Pyroscope', url: 'https://grafana.com/docs/pyroscope/latest/' }] },
 		{ cap: 'SSO', obzly: 'OIDC with any provider; no SAML', a: 'OAuth and LDAP; no SAML', b: 'SAML in Enterprise and Cloud Pro and up', sources: [{ label: 'SAML', url: 'https://grafana.com/docs/grafana/latest/setup-grafana/configure-security/configure-authentication/saml/' }, { label: 'Deployment options', url: 'https://grafana.com/grafana/deployment-options/' }] },
 		{ cap: 'SCIM', obzly: 'Included', a: 'Not available', b: 'Enterprise and Cloud', sources: [{ label: 'SCIM', url: 'https://grafana.com/docs/grafana/latest/setup-grafana/configure-access/configure-scim-provisioning/' }] },
 		{ cap: 'RBAC and audit log', obzly: 'Per-project roles, teams, audit log with CSV export', a: 'Basic roles only', b: 'Fine-grained RBAC and audit log', sources: [{ label: 'RBAC', url: 'https://grafana.com/docs/grafana/latest/administration/roles-and-permissions/access-control/' }, { label: 'Audit log', url: 'https://grafana.com/docs/grafana/latest/setup-grafana/configure-security/audit-grafana/' }] },
@@ -78,7 +78,7 @@ const page: ToolPage = {
 		{ q: 'Is Obzly a free alternative to Grafana LGTM?', a: 'Both are free to run yourself. Obzly also includes SCIM, fine-grained roles and an audit log, which Grafana keeps for Enterprise and Cloud. The Grafana stack is AGPLv3; Obzly is Apache 2.0.' },
 		{ q: 'Can I keep Grafana and use Obzly as the backend?', a: 'Yes. Add Obzly as a Prometheus data source for metrics and a Jaeger data source for traces. LogQL panels need rewriting, because Obzly has its own log search and SQL.' },
 		{ q: 'Can I move Grafana dashboards to Obzly?', a: "Partly. Importing a Grafana dashboard copies its panels and layout, and you add each panel's query in Obzly." },
-		{ q: 'What does the Grafana stack do better?', a: 'Mimir is built for over a billion active series, Grafana reads many data sources, and Pyroscope adds continuous profiling. Grafana Cloud adds real-user monitoring and scripted browser checks.' },
+		{ q: 'What does the Grafana stack do better?', a: 'Mimir is built for over a billion active series, Grafana reads many data sources, and Pyroscope adds continuous profiling. Grafana Cloud adds scripted browser checks.' },
 	],
 	sources: [
 		{ url: 'https://grafana.com/pricing/', label: 'grafana.com/pricing', what: 'Grafana Cloud plans and prices' },

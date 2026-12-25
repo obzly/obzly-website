@@ -8,7 +8,8 @@ description: A GoAccess-style report of visitors, URLs, 404s, referrers, browser
 **Web analytics** turns the access logs a project already receives into a traffic report:
 requests, unique visitors, status codes, the most requested URLs, 404s, referring sites,
 browsers, operating systems, devices and countries. Nothing extra runs on your web servers, and
-no tracking script is added to your pages.
+no tracking script is added to your pages. For page speed and JavaScript errors as visitors see them,
+add [real user monitoring](/docs/how-to/real-user-monitoring/).
 
 Open a project's **Logs** page and select the **Web analytics** tab.
 

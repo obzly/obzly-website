@@ -57,6 +57,10 @@ broker Raft log over 30% of the broker's memory limit (`ObzlyBrokerRaftLogLarge`
 into memory when it starts, so a large one can leave it restarting in a loop; see
 [broker memory](https://github.com/obzly/obzly/blob/main/docs/runbooks/broker-memory.md).
 
+These rules don't cover [real user monitoring](/docs/how-to/real-user-monitoring/#no-data). To see refused
+visitor data, chart `obzly_rum_requests_total{result}` on a Site and
+`obzly_rum_relay_requests_total{site,result}` on the control plane.
+
 Load it with Prometheus `rule_files:`, or wrap the `groups:` list in a `PrometheusRule` for the
 Prometheus Operator.
 
