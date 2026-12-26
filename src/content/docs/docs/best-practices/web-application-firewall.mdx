@@ -15,7 +15,8 @@ stack traces and SQL. Searches are SQL. Telemetry arrives as compressed binary. 
 like an attack.
 
 This page gives you a policy for [AWS WAF](#aws-waf), [Azure WAF](#azure-waf) and the
-[OWASP Core Rule Set](#owasp-core-rule-set) that keeps the protection and lets Obzly work.
+[OWASP Core Rule Set](#owasp-core-rule-set) that keeps the protection and lets Obzly work. If you already
+have a WAF policy, start with the [rule IDs to change](#rule-ids-at-a-glance).
 
 :::danger[A blocked export is lost]
 A WAF answers `403`, and collectors don't retry a `403`: they drop the data. Obzly never sees the request, so
@@ -200,7 +201,8 @@ Good to know:
 It supports only Default Rule Set 2.1, so change `ruleSetVersion` to `2.1`. Attach each policy to its
 own `HTTPRoute` with a
 [`WebApplicationFirewallPolicy`](https://learn.microsoft.com/en-us/azure/application-gateway/for-containers/web-application-firewall).
-Rule set 2.1 also turns on stricter rules that 2.2 leaves off, so expect more to tune.
+Rule set 2.1 also turns on stricter rules that 2.2 leaves off. The policies already
+[turn off the ones that matter](#owasp-and-azure), but expect more to tune.
 
 ### Front Door
 
@@ -237,6 +239,55 @@ Set Nginx's `client_max_body_size` to `32m`.
   `/api/v1/jaeger/` trip rule `942340`. Levels 3 and 4 weren't tested.
 - **Don't add `application/json` to `SecResponseBodyMimeType`.** Search results contain database errors and
   stack traces, and the rules against data leaks would block them.
+
+## Rule IDs at a glance
+
+The files on this page already make these changes. Use the tables to adapt a policy you have.
+
+### OWASP and Azure
+
+Azure's Default Rule Set (DRS) uses the OWASP numbers. "Off by default" means there is nothing to change.
+
+| Rule ID | What it blocks | OWASP CRS 4 | Azure DRS 2.2 | Azure DRS 2.1 |
+| --- | --- | --- | --- | --- |
+| `911100` | `PUT`, `PATCH`, `DELETE` | Keep on, and allow the methods in `tx.allowed_methods` | **Turn off** | **Turn off** |
+| `920420` | Content types such as protobuf | **Turn off** on telemetry and signed-in paths | Off by default | **Turn off** |
+| `920450` | The `Content-Encoding` header | **Turn off** on telemetry paths | **Turn off** | **Turn off** |
+| `931100` | A URL with an IP address, as in AI assistant sign-in | **Turn off** on `/oauth/*` | Off by default | **Turn off** |
+| `931130` | A URL on another domain, as in the same sign-in | **Turn off** on `/oauth/*` | Off by default | **Turn off** |
+| `934110` | `http://127.0.0.1` or `localhost` in a parameter | **Turn off** on `/oauth/*` | Not in the rule set | Not in the rule set |
+| `942110`, `942150`, `942260`, `942430`, `942440` | Loose signs of SQL | Keep the default | Off by default | **Turn off**, as [Microsoft advises](https://learn.microsoft.com/en-us/azure/web-application-firewall/ag/application-gateway-crs-rulegroups-rules) |
+| `942340` | Grafana reading traces from `/api/v1/jaeger/` | Only at paranoia level 2: **turn off** on that path | Off by default | **Turn off** in `obzly-data` if you use Grafana |
+
+Azure can only turn a rule off for a whole policy. That is why `911100` and `920450` are off everywhere there.
+
+If you raise DRS 2.2 to paranoia level 2, leave `920420`, `931100`, `931130`, `99031006` and `99032002` off. The
+last two are Microsoft's replacements for `942340` and `931130`.
+
+Keep these on for every path. On telemetry and signed-in paths they still check the URL, headers and cookies:
+
+| Rule IDs | Protects against |
+| --- | --- |
+| `920xxx`, `921xxx`, apart from the two above | Malformed requests and header injection |
+| `930xxx` | Reading files through the path |
+| `932xxx` | Running commands |
+| `941xxx` | Cross-site scripting |
+| `942xxx`, apart from those above | SQL injection |
+| `944xxx` | Java attacks such as Log4Shell |
+| `949110` | Nothing by itself: it adds up the scores and blocks. Without it, OWASP rules only log |
+| Azure `99001xxx`, `99005xxx` | Known vulnerabilities and web shells |
+
+### AWS
+
+AWS rules have names. Set these to **Count**, then block on their labels only where a stranger can post, as the
+template's `bad-body` and `bad-query-string` rules do.
+
+| Managed group | Set to Count | Keep blocking |
+| --- | --- | --- |
+| `AWSManagedRulesCommonRuleSet` | `SizeRestrictions_BODY`, `EC2MetaDataSSRF_BODY`, `GenericLFI_BODY`, `GenericRFI_BODY`, `CrossSiteScripting_BODY`, `GenericRFI_QUERYARGUMENTS`, `SizeRestrictions_QUERYSTRING` | The rest |
+| `AWSManagedRulesKnownBadInputsRuleSet` | `JavaDeserializationRCE_BODY`, `Log4JRCE_BODY`, `ReactJSRCE_BODY` | The rest |
+| `AWSManagedRulesSQLiRuleSet` | `SQLi_BODY`, `SQLiExtendedPatterns_BODY` | The rest |
+| `AWSManagedRulesAmazonIpReputationList` | None | All |
 
 ## Leave these off, or limit them to the UI
 

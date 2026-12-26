@@ -20,6 +20,17 @@ var managedRuleSets = [
         ruleGroupName: 'RFI'
         rules: [{ ruleId: '931100', state: 'Disabled' }, { ruleId: '931130', state: 'Disabled' }]
       }
+      // Off by default in rule set 2.2. In 2.1, Microsoft advises turning them off.
+      {
+        ruleGroupName: 'SQLI'
+        rules: [
+          { ruleId: '942110', state: 'Disabled' }
+          { ruleId: '942150', state: 'Disabled' }
+          { ruleId: '942260', state: 'Disabled' }
+          { ruleId: '942430', state: 'Disabled' }
+          { ruleId: '942440', state: 'Disabled' }
+        ]
+      }
     ]
   }
   { ruleSetType: 'Microsoft_BotManagerRuleSet', ruleSetVersion: '1.1' }
