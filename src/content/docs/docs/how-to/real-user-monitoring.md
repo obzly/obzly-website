@@ -46,7 +46,8 @@ stay private: the control plane passes the data on to it.
 4. **Set `TRUSTED_PROXIES`** to the load balancer's CIDRs. Otherwise all visitors look like one address,
    share its limit and have no country.
 5. **Use HTTPS**, and exclude these paths from WAF rules that challenge browsers or block unknown
-   origins. A rule that limits the request rate is fine.
+   origins. A rule that limits the request rate is fine. There are
+   [ready WAF policies](/docs/best-practices/web-application-firewall/) for AWS, Azure and OWASP.
 
 :::caution
 Don't publish all of `/ingest/`. The rest of it is the

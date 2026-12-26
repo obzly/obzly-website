@@ -222,6 +222,9 @@ load balancer is its own source unless you set a **Source name**.
 
 4. Create the **AWS WAF** dashboard from **Dashboards → Dashboard Presets**.
 
+If this WAF protects Obzly itself, see [AWS WAF rules for
+Obzly](/docs/best-practices/web-application-firewall/#aws-waf).
+
 Blocked and challenged requests are stored at level `warn`. Search for them with `action=BLOCK`. If your WAF
 logs go to a bucket, pick **S3** under **Read the logs from**.
 

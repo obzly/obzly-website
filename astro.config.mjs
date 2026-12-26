@@ -111,6 +111,7 @@ export default defineConfig({
 					items: [
 						'docs/best-practices/production-checklist',
 						'docs/best-practices/security-hardening',
+						'docs/best-practices/web-application-firewall',
 						'docs/best-practices/instrumentation',
 						'docs/best-practices/retention-and-sampling',
 						'docs/best-practices/alert-design',

@@ -76,6 +76,10 @@ and `4319` serves query results.
 name of its own, set `RUM_PUBLIC_HOSTS`, and let the public load balancer route that name and no other.
 Obzly itself can stay private.
 
+**If you add a web application firewall, use rules made for Obzly.** The default rules of AWS WAF, Azure WAF and
+OWASP block telemetry and searches. See [AWS WAF, Azure WAF and OWASP
+rules](/docs/best-practices/web-application-firewall/).
+
 **Check that your network policies are enforced.** The chart creates policies for the brokers,
 queriers and bundled Valkey, but a cluster without an enforcing CNI ignores them silently. Test it:
 
@@ -201,6 +205,7 @@ that age, and export CSV files to a place Obzly's admins can't change.
 - [ ] Each tier reads its own Secret; NATS and querier tokens differ
 - [ ] Only `443` is reachable from outside; network policies tested
 - [ ] With RUM: the public load balancer answers only the RUM host name
+- [ ] With a WAF: [Obzly's exclusions](/docs/best-practices/web-application-firewall/) loaded, count mode first
 - [ ] TLS on `4317` if it is reachable; TLS to Postgres and Valkey
 - [ ] One API key per source; read scope only on reader keys; unused keys removed
 - [ ] OIDC with group mapping; verified email required; few global admins

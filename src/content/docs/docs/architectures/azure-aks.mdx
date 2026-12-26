@@ -202,6 +202,9 @@ The [port table](/docs/architectures/#network-ports) is the same on every platfo
   [rewrite rule](https://learn.microsoft.com/en-us/azure/application-gateway/rewrite-http-headers-url)
   that removes the port, or use an ingress controller that sends plain addresses. Check the result in
   the audit log.
+- **WAF.** On a WAF gateway, use the
+  [two policies made for Obzly](/docs/best-practices/web-application-firewall/#azure-waf). The default rules
+  block telemetry and searches.
 - **Network policies.** The chart's policies need a cluster with a network policy engine. Without
   one they are ignored.
 

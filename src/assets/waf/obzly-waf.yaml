@@ -1,0 +1,166 @@
+Description: AWS WAF rules for Obzly behind an Application Load Balancer
+
+Parameters:
+  Mode:
+    Type: String
+    Default: Count
+    AllowedValues: [Count, Block]
+    Description: Start with Count. Change to Block once the logs show no real Obzly requests.
+
+Conditions:
+  Blocking: !Equals [!Ref Mode, Block]
+
+Resources:
+  ObzlyWebAcl:
+    Type: AWS::WAFv2::WebACL
+    Properties:
+      Name: obzly
+      Scope: REGIONAL
+      DefaultAction: { Allow: {} }
+      VisibilityConfig: { MetricName: obzly, CloudWatchMetricsEnabled: true, SampledRequestsEnabled: true }
+      Rules:
+        - Name: ip-reputation
+          Priority: 0
+          OverrideAction: !If [Blocking, { None: {} }, { Count: {} }]
+          VisibilityConfig: { MetricName: ip-reputation, CloudWatchMetricsEnabled: true, SampledRequestsEnabled: true }
+          Statement:
+            ManagedRuleGroupStatement: { VendorName: AWS, Name: AWSManagedRulesAmazonIpReputationList }
+
+        - Name: sign-in-rate
+          Priority: 10
+          Action: !If [Blocking, { Block: {} }, { Count: {} }]
+          VisibilityConfig: { MetricName: sign-in-rate, CloudWatchMetricsEnabled: true, SampledRequestsEnabled: true }
+          Statement:
+            RateBasedStatement:
+              AggregateKeyType: IP
+              EvaluationWindowSec: 300
+              Limit: 300
+              ScopeDownStatement:
+                RegexMatchStatement:
+                  FieldToMatch: { UriPath: {} }
+                  RegexString: ^/api/v1/users/(signin|signup|admin/|mfa/login-)
+                  TextTransformations: [{ Priority: 0, Type: URL_DECODE }, { Priority: 1, Type: NORMALIZE_PATH }]
+
+        # Rules that read the body, and two that read the query string, only add a label here.
+        # The last two rules decide where that label blocks.
+        - Name: core
+          Priority: 20
+          OverrideAction: !If [Blocking, { None: {} }, { Count: {} }]
+          VisibilityConfig: { MetricName: core, CloudWatchMetricsEnabled: true, SampledRequestsEnabled: true }
+          Statement:
+            ManagedRuleGroupStatement:
+              VendorName: AWS
+              Name: AWSManagedRulesCommonRuleSet
+              RuleActionOverrides:
+                - { Name: SizeRestrictions_BODY, ActionToUse: { Count: {} } }
+                - { Name: EC2MetaDataSSRF_BODY, ActionToUse: { Count: {} } }
+                - { Name: GenericLFI_BODY, ActionToUse: { Count: {} } }
+                - { Name: GenericRFI_BODY, ActionToUse: { Count: {} } }
+                - { Name: CrossSiteScripting_BODY, ActionToUse: { Count: {} } }
+                - { Name: GenericRFI_QUERYARGUMENTS, ActionToUse: { Count: {} } }
+                - { Name: SizeRestrictions_QUERYSTRING, ActionToUse: { Count: {} } }
+
+        - Name: known-bad-inputs
+          Priority: 30
+          OverrideAction: !If [Blocking, { None: {} }, { Count: {} }]
+          VisibilityConfig: { MetricName: known-bad-inputs, CloudWatchMetricsEnabled: true, SampledRequestsEnabled: true }
+          Statement:
+            ManagedRuleGroupStatement:
+              VendorName: AWS
+              Name: AWSManagedRulesKnownBadInputsRuleSet
+              RuleActionOverrides:
+                - { Name: JavaDeserializationRCE_BODY, ActionToUse: { Count: {} } }
+                - { Name: Log4JRCE_BODY, ActionToUse: { Count: {} } }
+                - { Name: ReactJSRCE_BODY, ActionToUse: { Count: {} } }
+
+        - Name: sql-injection
+          Priority: 40
+          OverrideAction: !If [Blocking, { None: {} }, { Count: {} }]
+          VisibilityConfig: { MetricName: sql-injection, CloudWatchMetricsEnabled: true, SampledRequestsEnabled: true }
+          Statement:
+            ManagedRuleGroupStatement:
+              VendorName: AWS
+              Name: AWSManagedRulesSQLiRuleSet
+              RuleActionOverrides:
+                - { Name: SQLi_BODY, ActionToUse: { Count: {} } }
+                - { Name: SQLiExtendedPatterns_BODY, ActionToUse: { Count: {} } }
+
+        # Block a bad body on the paths open to strangers, and on any path Obzly doesn't have.
+        - Name: bad-body
+          Priority: 50
+          Action: !If [Blocking, { Block: {} }, { Count: {} }]
+          VisibilityConfig: { MetricName: bad-body, CloudWatchMetricsEnabled: true, SampledRequestsEnabled: true }
+          Statement:
+            AndStatement:
+              Statements:
+                - OrStatement:
+                    Statements:
+                      - LabelMatchStatement: { Scope: LABEL, Key: "awswaf:managed:aws:core-rule-set:SizeRestrictions_Body" }
+                      - LabelMatchStatement: { Scope: LABEL, Key: "awswaf:managed:aws:core-rule-set:EC2MetaDataSSRF_Body" }
+                      - LabelMatchStatement: { Scope: LABEL, Key: "awswaf:managed:aws:core-rule-set:GenericLFI_Body" }
+                      - LabelMatchStatement: { Scope: LABEL, Key: "awswaf:managed:aws:core-rule-set:GenericRFI_Body" }
+                      - LabelMatchStatement: { Scope: LABEL, Key: "awswaf:managed:aws:core-rule-set:CrossSiteScripting_Body" }
+                      - LabelMatchStatement: { Scope: LABEL, Key: "awswaf:managed:aws:known-bad-inputs:JavaDeserializationRCE_Body" }
+                      - LabelMatchStatement: { Scope: LABEL, Key: "awswaf:managed:aws:known-bad-inputs:Log4JRCE_Body" }
+                      - LabelMatchStatement: { Scope: LABEL, Key: "awswaf:managed:aws:known-bad-inputs:ReactJSRCE_Body" }
+                      - LabelMatchStatement: { Scope: LABEL, Key: "awswaf:managed:aws:sql-database:SQLi_Body" }
+                      - LabelMatchStatement: { Scope: LABEL, Key: "awswaf:managed:aws:sql-database:SQLiExtendedPatterns_Body" }
+                - OrStatement:
+                    Statements:
+                      - RegexMatchStatement:
+                          FieldToMatch: { UriPath: {} }
+                          RegexString: ^/api/v1/(auth/|users/(signin|signup|session/|admin/|mfa/login-))
+                          TextTransformations: [{ Priority: 0, Type: URL_DECODE }, { Priority: 1, Type: NORMALIZE_PATH }]
+                      - NotStatement:
+                          Statement:
+                            RegexMatchStatement:
+                              FieldToMatch: { UriPath: {} }
+                              RegexString: ^/(ingest/[a-z0-9-]+/v1/|v1/|api/v1/|sites/[a-z0-9-]+/api/v1/|scim/v2/|mcp$|oauth/(register|token)$)
+                              TextTransformations: [{ Priority: 0, Type: NONE }]
+
+        # Single sign-on and AI assistants' sign-in carry long codes and http://127.0.0.1 addresses.
+        - Name: bad-query-string
+          Priority: 60
+          Action: !If [Blocking, { Block: {} }, { Count: {} }]
+          VisibilityConfig: { MetricName: bad-query-string, CloudWatchMetricsEnabled: true, SampledRequestsEnabled: true }
+          Statement:
+            AndStatement:
+              Statements:
+                - OrStatement:
+                    Statements:
+                      - LabelMatchStatement: { Scope: LABEL, Key: "awswaf:managed:aws:core-rule-set:GenericRFI_QueryArguments" }
+                      - LabelMatchStatement: { Scope: LABEL, Key: "awswaf:managed:aws:core-rule-set:SizeRestrictions_QueryString" }
+                - NotStatement:
+                    Statement:
+                      RegexMatchStatement:
+                        FieldToMatch: { UriPath: {} }
+                        RegexString: ^/(auth/callback|oauth/authorize)$
+                        TextTransformations: [{ Priority: 0, Type: NONE }]
+  LogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: aws-waf-logs-obzly
+      RetentionInDays: 30
+
+  # API keys and sessions stay out of the log.
+  Logging:
+    Type: AWS::WAFv2::LoggingConfiguration
+    Properties:
+      ResourceArn: !GetAtt ObzlyWebAcl.Arn
+      LogDestinationConfigs:
+        - !Sub arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:${LogGroup}
+      RedactedFields:
+        - SingleHeader: { Name: authorization }
+        - SingleHeader: { Name: x-api-key }
+        - SingleHeader: { Name: cookie }
+      LoggingFilter:
+        DefaultBehavior: DROP
+        Filters:
+          - Behavior: KEEP
+            Requirement: MEETS_ANY
+            Conditions:
+              - ActionCondition: { Action: !If [Blocking, BLOCK, COUNT] }
+
+Outputs:
+  WebAclArn:
+    Value: !GetAtt ObzlyWebAcl.Arn

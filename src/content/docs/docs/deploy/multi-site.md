@@ -205,7 +205,8 @@ without it gets `403`, and still works sent directly. A project's allowed IPs ar
 the real sender's address.
 
 The control plane's ingress must allow `POST /ingest/*`. If a WAF in front of it blocks bots or AI
-crawlers, exclude that path from those rules. Limits are `INGEST_RELAY_MAX_MB` and
+crawlers, exclude that path from those rules, or use the
+[policies made for Obzly](/docs/best-practices/web-application-firewall/). Limits are `INGEST_RELAY_MAX_MB` and
 `INGEST_RELAY_REQUESTS_PER_SECOND` (see [Configuration](/docs/reference/configuration/#multi-site)).
 Probes and collectors still send to the Site directly.
 

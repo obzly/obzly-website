@@ -1,0 +1,372 @@
+---
+title: AWS WAF, Azure WAF and OWASP rules for Obzly
+description: Put a web application firewall in front of Obzly without losing logs or blocking searches. Tested OWASP CRS exclusions and ready AWS WAF and Azure WAF policies.
+---
+
+{/* Source: obzly v1.3.7: backend/cmd/main.go (routes), backend/internal/features/otlp/body.go, backend/internal/features/rum/core/core.go, backend/internal/features/users/services/login_rate_limit.go, backend/internal/features/control_plane/controllers/ingest_relay_controller.go, docs/configuration.md. The three files are in src/assets/waf. */}
+
+import { Code } from '@astrojs/starlight/components';
+import awsTemplate from '../../../../assets/waf/obzly-waf.yaml?raw';
+import azurePolicies from '../../../../assets/waf/obzly-waf.bicep?raw';
+import crsExclusions from '../../../../assets/waf/obzly-exclusions.conf?raw';
+
+A web application firewall (WAF) with its default rules blocks much of what Obzly does. Logs contain
+stack traces and SQL. Searches are SQL. Telemetry arrives as compressed binary. To a WAF, all of that looks
+like an attack.
+
+This page gives you a policy for [AWS WAF](#aws-waf), [Azure WAF](#azure-waf) and the
+[OWASP Core Rule Set](#owasp-core-rule-set) that keeps the protection and lets Obzly work. If you already
+have a WAF policy, start with the [rule IDs to change](#rule-ids-at-a-glance).
+
+:::danger[A blocked export is lost]
+A WAF answers `403`, and collectors don't retry a `403`: they drop the data. Obzly never sees the request, so
+**Ingestion status** can't show it as refused. Always start in count or detection mode.
+:::
+
+## What was tested
+
+| Rules | How they were checked |
+| --- | --- |
+| OWASP Core Rule Set 4.32, on ModSecurity and Nginx | Run in front of Obzly v1.3.7 with 9 attacks and 50 kinds of request that browsers, collectors, probes and AI assistants send. By default 33 of the 50 were blocked. With the exclusions on this page, none were, and all 9 attacks were stopped both times |
+| AWS WAF | AWS accepts the rules and rates them at 1,171 capacity units. Not run with live traffic |
+| Azure WAF on Application Gateway | The policies compile, and the same split of paths passed the OWASP test. Not run on Azure |
+
+## The idea: inspect bodies where strangers can post
+
+Obzly has a few paths that anyone can send to before signing in. The rest need a session, a token or
+an API key. So the policy does this:
+
+| Paths | Who can use them | URL, headers, cookies | Body |
+| --- | --- | --- | --- |
+| Sign-in, sign-up, single sign-on: `/api/v1/auth/*`, `/api/v1/users/signin`, `signup`, `session/*`, `admin/*`, `mfa/login-*` | Anyone | Inspected | **Inspected** |
+| Telemetry: `/v1/*`, `/ingest/<siteId>/v1/*`, `/api/v1/write`, `/api/v1/logs/receiving/*` | An API key | Inspected | Skipped |
+| Searches, dashboards, settings: the rest of `/api/v1/*`, and `/sites/<siteId>/*` on a control plane | A signed-in user | Inspected | Skipped |
+| AI assistants and user sync: `/mcp`, `/scim/v2/*` | A token | Inspected | Skipped |
+| RUM data: `/v1/rum`, `/ingest/<siteId>/v1/rum` | Website visitors, with a public key | Inspected | Skipped: it holds JavaScript errors |
+| Any other path | Anyone | Inspected | **Inspected** |
+
+Skipping a body doesn't make it trusted. Obzly still checks the key or session, and
+[limits sizes and rates](/docs/reference/configuration/) itself. If a project has **Require API key** off,
+anyone who knows its ID can send logs to it, WAF or not.
+
+A few defaults also have to change:
+
+- **Methods.** The UI, SCIM and MCP use `PUT`, `PATCH` and `DELETE`.
+- **Content types.** Telemetry is `application/x-protobuf`, RUM is `text/plain`, SCIM is
+  `application/scim+json`, and probe screenshots are `image/jpeg`.
+- **Compressed bodies.** Collectors and probes send `Content-Encoding: gzip`, Prometheus sends `snappy`.
+- **Size.** An OTLP or remote write request can be up to 32 MB, and 8 MB through the control plane's relay.
+- **`http://127.0.0.1` in sign-in links.** AI assistants such as Claude Code use it to
+  [sign in](/docs/how-to/mcp/), and rules against remote file inclusion block it.
+
+## AWS WAF
+
+This template is for an Application Load Balancer. It uses four AWS managed groups: IP reputation, core
+rules, known bad inputs and SQL injection. Their body rules only add a label, and the `bad-body` rule
+then decides on which paths that label blocks.
+
+<details>
+<summary>Show <code>obzly-waf.yaml</code> (CloudFormation)</summary>
+
+<Code code={awsTemplate} lang="yaml" title="obzly-waf.yaml" />
+
+</details>
+
+1. Save the template as `obzly-waf.yaml` and create the web ACL in count mode:
+
+   ```bash
+   aws cloudformation deploy --stack-name obzly-waf --template-file obzly-waf.yaml
+   ```
+
+2. Read the web ACL's ARN from the output, and attach it to Obzly's load balancer through the chart:
+
+   ```bash
+   aws cloudformation describe-stacks --stack-name obzly-waf --query 'Stacks[0].Outputs'
+   ```
+
+   ```yaml title="values.yaml"
+   ingress:
+     annotations:
+       alb.ingress.kubernetes.io/wafv2-acl-arn: arn:aws:wafv2:eu-west-1:111122223333:regional/webacl/obzly/EXAMPLE
+   ```
+
+3. Use Obzly as usual for a week: search, edit a dashboard, sign in with single sign-on, connect an AI
+   assistant. Then [look for false positives](#find-false-positives).
+4. Start blocking:
+
+   ```bash
+   aws cloudformation deploy --stack-name obzly-waf --template-file obzly-waf.yaml \
+     --parameter-overrides Mode=Block
+   ```
+
+Good to know:
+
+- **Body size.** AWS WAF reads only the
+  [first 8 KB of a body](https://docs.aws.amazon.com/waf/latest/developerguide/web-acl-setting-body-inspection-limit.html)
+  behind an ALB unless you raise it. That is enough here, because the bodies it inspects are small. The core
+  rule `SizeRestrictions_BODY` blocks anything larger, which is why it must not apply to telemetry.
+- **gRPC.** AWS WAF doesn't inspect gRPC bodies, and it can't be attached to a Network Load Balancer.
+- **CloudFront.** Set `Scope: CLOUDFRONT` and deploy in `us-east-1`.
+- **Cost.** About $12 a month for the web ACL and its rules, plus $0.60 per million requests
+  ([prices](https://aws.amazon.com/waf/pricing/) from December 2026). Every export counts: one collector
+  sending every 5 seconds makes about 520,000 requests a month. Logs cost extra, most of all in count mode.
+
+## Azure WAF
+
+### Application Gateway
+
+Exclusions in Azure apply to a whole policy, not to a path. So use two policies. `obzly-strict` is the
+gateway's own policy and inspects bodies. `obzly-data` is attached to the paths that carry telemetry and
+searches, and inspects everything but the body.
+
+<details>
+<summary>Show <code>obzly-waf.bicep</code></summary>
+
+<Code code={azurePolicies} lang="bicep" title="obzly-waf.bicep" />
+
+</details>
+
+1. Save the file as `obzly-waf.bicep` and create both policies in detection mode:
+
+   ```bash
+   az deployment group create --resource-group obzly --template-file obzly-waf.bicep
+   ```
+
+2. Make `obzly-strict` the gateway's policy:
+
+   ```bash
+   az network application-gateway update --resource-group obzly --name obzly-gateway \
+     --set firewallPolicy.id=$(az network application-gateway waf-policy show \
+       --resource-group obzly --name obzly-strict --query id --output tsv)
+   ```
+
+3. Attach `obzly-data` to its paths. With the Application Gateway ingress controller, keep the chart's
+   Ingress and add a second one for the same host. `obzly` is the release's Service:
+
+   ```yaml title="obzly-data-paths.yaml"
+   apiVersion: networking.k8s.io/v1
+   kind: Ingress
+   metadata:
+     name: obzly-data-paths
+     namespace: obzly
+     annotations:
+       appgw.ingress.kubernetes.io/waf-policy-for-path: /subscriptions/<subscription>/resourceGroups/obzly/providers/Microsoft.Network/applicationGatewayWebApplicationFirewallPolicies/obzly-data
+       appgw.ingress.kubernetes.io/request-timeout: "180"
+       appgw.ingress.kubernetes.io/health-probe-path: /api/v1/system/ready
+   spec:
+     ingressClassName: azure-application-gateway
+     tls:
+       - hosts: [obzly.harborline.example]
+         secretName: obzly-tls
+     rules:
+       - host: obzly.harborline.example
+         http:
+           paths:
+             - { path: /v1, pathType: Prefix, backend: &obzly { service: { name: obzly, port: { name: http } } } }
+             - { path: /ingest, pathType: Prefix, backend: *obzly }
+             - { path: /sites, pathType: Prefix, backend: *obzly }
+             - { path: /mcp, pathType: Prefix, backend: *obzly }
+             - { path: /scim/v2, pathType: Prefix, backend: *obzly }
+             - { path: /api/v1/logs, pathType: Prefix, backend: *obzly }
+             - { path: /api/v1/metrics, pathType: Prefix, backend: *obzly }
+             - { path: /api/v1/traces, pathType: Prefix, backend: *obzly }
+             - { path: /api/v1/projects, pathType: Prefix, backend: *obzly }
+             - { path: /api/v1/settings, pathType: Prefix, backend: *obzly }
+             - { path: /api/v1/synthetics, pathType: Prefix, backend: *obzly }
+             - { path: /api/v1/write, pathType: Prefix, backend: *obzly }
+   ```
+
+4. In the portal, check that these paths come **before** any `/*` rule. Application Gateway
+   [takes the first match](https://learn.microsoft.com/en-us/azure/application-gateway/url-route-overview).
+5. After a week without false positives, start blocking:
+
+   ```bash
+   az deployment group create --resource-group obzly --template-file obzly-waf.bicep \
+     --parameters mode=Prevention
+   ```
+
+Good to know:
+
+- **Size.** Application Gateway rejects bodies over 128 KB by default, and
+  [2 MB at most](https://learn.microsoft.com/en-us/azure/web-application-firewall/ag/application-gateway-waf-request-size-limits)
+  while the limit is on. `obzly-data` turns the limit off, because collectors send more.
+- **Don't use an Allow rule here.** A custom rule with **Allow** skips all managed rules, for the URL and
+  headers too.
+- **Client addresses.** Fix the
+  [`X-Forwarded-For` format](/docs/architectures/azure-aks/#network) as well, or Obzly's own sign-in limits see
+  one client for everyone.
+
+### Application Gateway for Containers
+
+It supports only Default Rule Set 2.1, so change `ruleSetVersion` to `2.1`. Attach each policy to its
+own `HTTPRoute` with a
+[`WebApplicationFirewallPolicy`](https://learn.microsoft.com/en-us/azure/application-gateway/for-containers/web-application-firewall).
+Rule set 2.1 also turns on stricter rules that 2.2 leaves off. The policies already
+[turn off the ones that matter](#owasp-and-azure), but expect more to tune.
+
+### Front Door
+
+Front Door's WAF [doesn't decompress bodies](https://learn.microsoft.com/en-us/azure/web-application-firewall/afds/waf-faq)
+and reads only the first 128 KB. Send collectors to the origin over a private address or a host name of
+their own, not through Front Door. If the UI or RUM goes through it, add a custom rule with **Allow** for
+the paths marked "Skipped" above. On Front Door that also skips the URL and header rules for them.
+
+## OWASP Core Rule Set
+
+For ModSecurity 3 with [CRS 4](https://coreruleset.org), at its default paranoia level 1. Load this file
+before the rules:
+
+<Code code={crsExclusions} lang="apacheconf" title="obzly-exclusions.conf" />
+
+With the project's own container image:
+
+```yaml title="compose.yaml"
+services:
+  waf:
+    image: owasp/modsecurity-crs:nginx-alpine   # pin a dated tag in production
+    environment:
+      BACKEND: http://obzly:4005
+      MODSEC_RULE_ENGINE: DetectionOnly   # "On" once the logs are clean
+      PROXY_TIMEOUT: 180s                 # a wide search takes up to 170 s
+    volumes:
+      - ./obzly-exclusions.conf:/etc/modsecurity.d/owasp-crs/rules/REQUEST-900-EXCLUSION-RULES-BEFORE-CRS.conf:ro
+```
+
+In your own setup, name it `REQUEST-900-EXCLUSION-RULES-BEFORE-CRS.conf` and put it with the other rule files.
+Set Nginx's `client_max_body_size` to `32m`.
+
+- **Paranoia level 2** worked too, with one more exclusion: Grafana's Jaeger requests to
+  `/api/v1/jaeger/` trip rule `942340`. Levels 3 and 4 weren't tested.
+- **Don't add `application/json` to `SecResponseBodyMimeType`.** Search results contain database errors and
+  stack traces, and the rules against data leaks would block them.
+
+## Rule IDs at a glance
+
+The files on this page already make these changes. Use the tables to adapt a policy you have.
+
+### OWASP and Azure
+
+Azure's Default Rule Set (DRS) uses the OWASP numbers. "Off by default" means there is nothing to change.
+
+| Rule ID | What it blocks | OWASP CRS 4 | Azure DRS 2.2 | Azure DRS 2.1 |
+| --- | --- | --- | --- | --- |
+| `911100` | `PUT`, `PATCH`, `DELETE` | Keep on, and allow the methods in `tx.allowed_methods` | **Turn off** | **Turn off** |
+| `920420` | Content types such as protobuf | **Turn off** on telemetry and signed-in paths | Off by default | **Turn off** |
+| `920450` | The `Content-Encoding` header | **Turn off** on telemetry paths | **Turn off** | **Turn off** |
+| `931100` | A URL with an IP address, as in AI assistant sign-in | **Turn off** on `/oauth/*` | Off by default | **Turn off** |
+| `931130` | A URL on another domain, as in the same sign-in | **Turn off** on `/oauth/*` | Off by default | **Turn off** |
+| `934110` | `http://127.0.0.1` or `localhost` in a parameter | **Turn off** on `/oauth/*` | Not in the rule set | Not in the rule set |
+| `942110`, `942150`, `942260`, `942430`, `942440` | Loose signs of SQL | Keep the default | Off by default | **Turn off**, as [Microsoft advises](https://learn.microsoft.com/en-us/azure/web-application-firewall/ag/application-gateway-crs-rulegroups-rules) |
+| `942340` | Grafana reading traces from `/api/v1/jaeger/` | Only at paranoia level 2: **turn off** on that path | Off by default | **Turn off** in `obzly-data` if you use Grafana |
+
+Azure can only turn a rule off for a whole policy. That is why `911100` and `920450` are off everywhere there.
+
+If you raise DRS 2.2 to paranoia level 2, leave `920420`, `931100`, `931130`, `99031006` and `99032002` off. The
+last two are Microsoft's replacements for `942340` and `931130`.
+
+Keep these on for every path. On telemetry and signed-in paths they still check the URL, headers and cookies:
+
+| Rule IDs | Protects against |
+| --- | --- |
+| `920xxx`, `921xxx`, apart from the two above | Malformed requests and header injection |
+| `930xxx` | Reading files through the path |
+| `932xxx` | Running commands |
+| `941xxx` | Cross-site scripting |
+| `942xxx`, apart from those above | SQL injection |
+| `944xxx` | Java attacks such as Log4Shell |
+| `949110` | Nothing by itself: it adds up the scores and blocks. Without it, OWASP rules only log |
+| Azure `99001xxx`, `99005xxx` | Known vulnerabilities and web shells |
+
+### AWS
+
+AWS rules have names. Set these to **Count**, then block on their labels only where a stranger can post, as the
+template's `bad-body` and `bad-query-string` rules do.
+
+| Managed group | Set to Count | Keep blocking |
+| --- | --- | --- |
+| `AWSManagedRulesCommonRuleSet` | `SizeRestrictions_BODY`, `EC2MetaDataSSRF_BODY`, `GenericLFI_BODY`, `GenericRFI_BODY`, `CrossSiteScripting_BODY`, `GenericRFI_QUERYARGUMENTS`, `SizeRestrictions_QUERYSTRING` | The rest |
+| `AWSManagedRulesKnownBadInputsRuleSet` | `JavaDeserializationRCE_BODY`, `Log4JRCE_BODY`, `ReactJSRCE_BODY` | The rest |
+| `AWSManagedRulesSQLiRuleSet` | `SQLi_BODY`, `SQLiExtendedPatterns_BODY` | The rest |
+| `AWSManagedRulesAmazonIpReputationList` | None | All |
+
+## Leave these off, or limit them to the UI
+
+| Rule | What it breaks |
+| --- | --- |
+| Bot rules: AWS Bot Control, "block HTTP libraries", "block AI" | Collectors, probes, Grafana, Prometheus and AI assistants aren't browsers |
+| CAPTCHA and JavaScript challenges | Nothing but a page opened in a browser can answer them. That includes the UI's own API calls and RUM |
+| Hosting provider lists, such as `HostingProviderIPList` | Collectors and probes that run in another cloud |
+| `AWSManagedRulesAdminProtectionRuleSet` | Obzly has `/admin/` in some of its own paths |
+| Country blocking on telemetry or RUM | Your servers and visitors abroad |
+| One low rate limit for everything | A busy collector or an office behind one address. Limit sign-in, as the policies here do |
+
+In AWS's Anti-DDoS group, add `/(v1|ingest|api|sites|mcp|scim|oauth|rum)(/|$)` to the URIs exempt from the
+challenge.
+
+## Close the ways around it
+
+A WAF only protects traffic that passes through it.
+
+- **Let only the load balancer reach port `4005`.** If the WAF sits on a CDN, let the origin accept only that
+  CDN.
+- **Treat `4317` separately.** OTLP over gRPC on its own load balancer skips the WAF. Keep it private, or send
+  OTLP over HTTP.
+- **Set `TRUSTED_PROXIES`** to every proxy in front of Obzly. Otherwise its sign-in limits and IP
+  allow-lists see the proxy's address.
+- **Publish less.** Restricting a Site's [query and admin paths](/docs/deploy/kubernetes-eks/#enroll-as-a-site)
+  to the control plane, or giving [RUM its own host name](/docs/how-to/real-user-monitoring/#1-publish-the-paths-visitors-need),
+  protects more than any rule set.
+
+## Test it
+
+Run these after every change. The first two should give `403` in blocking mode:
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' "https://obzly.harborline.example/?id=1%27%20UNION%20SELECT%20password%20FROM%20users--"
+```
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' https://obzly.harborline.example/api/v1/users/signin \
+  -H 'Content-Type: application/json' -d '{"email":"a'\'' UNION SELECT password FROM users--","password":"x"}'
+```
+
+This one should give `200`. It sends a log line that looks like an attack, with an API key of your project:
+
+```bash
+curl -s -w '\n%{http_code}\n' https://obzly.harborline.example/v1/logs \
+  -H "X-API-Key: $OBZLY_API_KEY" -H 'Content-Type: application/json' \
+  -d '{"resourceLogs":[{"resource":{"attributes":[{"key":"service.name","value":{"stringValue":"waf-test"}}]},"scopeLogs":[{"logRecords":[{"severityText":"ERROR","body":{"stringValue":"syntax error near SELECT * FROM orders WHERE id = 1 OR 1=1 <script>"}}]}]}]}'
+```
+
+Then, in the UI: search for `SELECT * FROM`, run an SQL query, save a dashboard, delete it, and open Live tail.
+
+## Find false positives
+
+Send the WAF's own logs to Obzly. For AWS there is a
+[generated collector config and a dashboard](/docs/how-to/aws-sources/#waf). Keep API keys and sessions
+out of them: both policies above remove the `Authorization` and `X-API-Key` values.
+
+| Rule | Usually means | Do this |
+| --- | --- | --- |
+| OWASP and Azure `911100` | A `PUT`, `PATCH` or `DELETE` | Allow the method |
+| `920420` | A content type such as protobuf | Allow it on telemetry paths |
+| `920450` | `Content-Encoding` on a request | Allow it on telemetry paths |
+| `200002` | A compressed JSON body that wasn't unpacked | Skip the body on that path |
+| `942xxx`, AWS `SQLi_BODY` | A search or a log line with SQL | Skip the body on that path |
+| `930120`, `932xxx`, `944xxx`, AWS `GenericLFI_BODY`, `Log4JRCE_BODY` | A log line with a path, command or stack trace | Skip the body on that path |
+| `931100`, `934110`, AWS `GenericRFI_QUERYARGUMENTS` | An AI assistant signing in | Exclude `/oauth/*` |
+| AWS `SizeRestrictions_BODY` | An export over 8 KB | Skip the body on that path |
+| A body rule on `/api/v1/users/signin` | An unusual password, or a real attack | Look at the address first |
+
+Exclude one rule on one path. Don't turn a rule group off for the whole site.
+
+## Checklist
+
+- [ ] Count or detection mode for at least a week, with every kind of sender connected
+- [ ] No Obzly request among the counted ones, then blocking on
+- [ ] Bodies inspected on sign-in and unknown paths, skipped on telemetry and signed-in paths
+- [ ] No bot, CAPTCHA or hosting provider rule on telemetry, API, MCP or RUM paths
+- [ ] Sign-in rate limited; `TRUSTED_PROXIES` set
+- [ ] Ports `4005` and `4317` not reachable around the WAF
+- [ ] `Authorization` and `X-API-Key` removed from the WAF's logs
+- [ ] After each rule change, no source newly **Quiet** in [Ingestion status](/docs/how-to/troubleshoot-missing-data/)

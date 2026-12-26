@@ -194,6 +194,9 @@ On the bucket:
 - **Idle timeout.** An ALB closes quiet connections after
   [60 seconds by default](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-load-balancer-attributes.html).
   The annotation above raises it to 180, so wide searches don't end in a `504`.
+- **WAF.** Attach a web ACL only with
+  [rules made for Obzly](/docs/best-practices/web-application-firewall/#aws-waf). The managed defaults drop
+  telemetry.
 - **OTLP.** The Ingress routes to port `4005`, so collectors outside the cluster use OTLP over HTTP
   at `https://obzly.harborline.example`. Collectors in the cluster can use gRPC at
   `obzly.obzly.svc:4317`.
