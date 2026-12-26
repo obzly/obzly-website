@@ -86,6 +86,8 @@ searchable.
   client shares the load balancer's address, and sign-in limits, IP allow-lists and the audit log
   are wrong.
 - **Set `config.publicUrl`.** Invite emails and MCP sign-in need it.
+- **Tune the WAF before it blocks.** With default rules it drops telemetry without a trace in Obzly. Use the
+  [tested policies](/docs/best-practices/web-application-firewall/).
 - **Expose port `443` only.** Keep `9464` (metrics), `4319` (query results) and the broker ports
   inside the cluster.
 
