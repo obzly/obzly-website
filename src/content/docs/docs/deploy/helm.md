@@ -142,6 +142,9 @@ acknowledged batches stay on the broker volumes. See the
   `api.autoscaling.scaleDownStabilizationSeconds` (600) before removing a replica.
 - **`querier.warmWaitSeconds`** (300): a querier joining running ones warms its cache before it
   takes queries, and the rollout waits for it. `querier.hostSpread` prefers one querier per node.
+- **`api.dataSizeLimit`** (20Gi), **`worker.dataSizeLimit`** (20Gi) and **`querier.dataSizeLimit`**
+  (28Gi): each pod's scratch volume. From v1.3.8 the chart also sets `SCRATCH_DISK_LIMIT` to it, so
+  the pod stays inside the volume. With a small volume, large merges wait and heavy queries are refused.
 - **`config.trustedProxies`**: your load balancer's CIDRs, so client IPs are real.
 - **`api.autoscaling`** and **`querier.autoscaling`**: HPA on CPU. The HPA target is a share of
   the CPU request, which is 500m for `api` by default since chart 0.2.0 (`api.resources`; at 250m it flapped

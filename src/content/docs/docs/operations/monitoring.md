@@ -64,6 +64,11 @@ visitor data, chart `obzly_rum_requests_total{result}` on a Site and
 Load it with Prometheus `rule_files:`, or wrap the `groups:` list in a `PrometheusRule` for the
 Prometheus Operator.
 
+From v1.3.8, watch `obzly_scratch_disk_used_bytes` against `obzly_scratch_disk_limit_bytes`, the
+share of a pod's data volume in use, and `obzly_duckdb_reopened_total`. The second counts query
+databases replaced after an internal DuckDB error: Obzly recovers by itself, but if it keeps rising,
+one query keeps breaking it, and the log line `DuckDB invalidated a database` has the error.
+
 ## Grafana dashboard
 
 [`grafana/obzly-overview.json`](https://github.com/obzly/obzly/blob/main/deploy/observability/grafana/obzly-overview.json)
