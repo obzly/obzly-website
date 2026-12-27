@@ -3,7 +3,7 @@ title: Upgrade
 description: Check that it is safe to upgrade, roll out in the right order, and roll back one release if needed.
 ---
 
-<!-- Source: obzly/docs/runbooks/upgrade.md, obzly/docs/releases/v1.1.0.md, obzly/docs/releases/v1.2.0.md, obzly/docs/releases/v1.3.6.md, obzly/docs/releases/v1.3.7.md -->
+<!-- Source: obzly/docs/runbooks/upgrade.md, obzly/docs/releases/v1.1.0.md, obzly/docs/releases/v1.2.0.md, obzly/docs/releases/v1.3.6.md, obzly/docs/releases/v1.3.7.md, obzly/docs/releases/v1.3.8.md -->
 
 Obzly rolls forward one version at a time and can roll back one. **Obzly settings → Updates** (or
 `GET /api/v1/system/upgrade-status`, for admins) tells you whether it is safe to deploy the next
@@ -30,6 +30,26 @@ Warnings don't block an upgrade:
   durable);
 - broker replicas behind (roll brokers one at a time);
 - a failed integrity audit (run `reconcile`; see [Backup & restore](/docs/operations/backup-restore/)).
+
+## Upgrading to v1.3.8
+
+v1.3.8 is a reliability release. Obzly now recovers by itself after an internal DuckDB error, and pods
+stay within their data volume instead of being evicted. **Upgrade the Sites first, in each one the
+workers before the API and queriers**, then the control plane, then the probes. One migration adds a
+column and runs on start. **Coming from v1.3.6, upgrade to v1.3.7 first** (see
+[Upgrading to v1.3.7](#upgrading-to-v137)): releases roll forward one version at a time.
+
+| Change | Who is affected | What to do |
+| --- | --- | --- |
+| **Larger volumes by default** in the Helm chart: `worker.dataSizeLimit` 20Gi (was 10Gi), `querier.dataSizeLimit` 28Gi (was 20Gi) | Helm installs | Check that your nodes have the disk. Sizes you set yourself stay: compare them with the new defaults |
+| **`SCRATCH_DISK_LIMIT`** tells a pod how big its data volume is. Without it, a busy pod can still be evicted | Your own chart or manifests | Set it on the `api`, `worker` and `querier` pods to their volume's `sizeLimit`. The Helm chart does it for you |
+| **`SPILL_DISK_BUDGET`** now covers searches and merges too, not only SQL | Installs that lowered it | Raise it again |
+| **A query too large for the disk is stopped** with `422` and asks for a narrower time range | Clients of the query APIs | Don't retry it unchanged |
+| **Keep fast** works on SQL, span and metric panels for at most 2.5 of every 5 minutes, the quickest first | Sites with many or slow kept-fast dashboards | Nothing. The slower panels run when someone opens them |
+
+With the chart's 20Gi, the `api` segment cache takes at most 7 GiB, so more data may be read from
+object storage again. `api.dataSizeLimit: 40Gi` leaves room for the default sizes of the cache,
+temporary query files and results.
 
 ## Upgrading to v1.3.7
 
@@ -365,6 +385,9 @@ None of these is needed, and each is safe to do later on its own:
 
 ## Releases that need action
 
+- **v1.3.8** (DuckDB recovery, pods stay within their data volume): see
+  [Upgrading to v1.3.8](#upgrading-to-v138). One migration. Larger Helm volume defaults; set
+  `SCRATCH_DISK_LIMIT` with your own manifests.
 - **v1.3.7** (real user monitoring, screenshots of every run, fixes): see
   [Upgrading to v1.3.7](#upgrading-to-v137). New migrations. Upgrade workers before the API, and add web
   apps last.

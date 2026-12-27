@@ -184,7 +184,7 @@ Release images are signed with [Sigstore](https://www.sigstore.dev). Check the s
 deploy or copy an image to your own registry:
 
 ```bash
-VERSION=v1.3.7
+VERSION=v1.3.8
 cosign verify "ghcr.io/obzly/obzly:${VERSION}" \
   --certificate-identity "https://github.com/obzly/obzly/.github/workflows/release.yml@refs/tags/${VERSION}" \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com

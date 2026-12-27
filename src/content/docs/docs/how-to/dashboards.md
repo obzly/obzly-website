@@ -125,7 +125,9 @@ a service. Logs and SQL panels ignore it.
 - **Time bucket**, on a panel, fixes the width of each point or bar. Left on auto, a chart has about
   60 buckets.
 - **Keep fast** suits a dashboard with logs panels over long ranges. The Site computes their finished
-  hours in the background every 10 minutes. It doesn't help panels that use variables.
+  hours in the background every 10 minutes. SQL, span and metric panels are refreshed every 5 minutes,
+  the quickest first, within 2.5 minutes shared by all of the Site's kept-fast dashboards (from
+  v1.3.8). The rest run when you open them. It doesn't help panels that use variables.
 
 ## Import a dashboard
 

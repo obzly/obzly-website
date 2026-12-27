@@ -438,7 +438,7 @@ Errors return a JSON body with `error`, and for some, a machine-readable `code`:
 | `401` | Missing or invalid session token |
 | `403` | No access to the project |
 | `408` | The query timed out |
-| `422` | `QUERY_TOO_LARGE`: the query would read more than the scan budget |
+| `422` | `QUERY_TOO_LARGE`: the query would read more than the scan budget, or (from v1.3.8) needs more disk than the pod has. Narrow the time range; the same request fails again |
 | `429` | `TOO_MANY_CONCURRENT_QUERIES`: you already have 3 queries running |
 
 ## Related

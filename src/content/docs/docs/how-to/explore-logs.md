@@ -70,7 +70,8 @@ Top values, Table and Donut can be saved; heatmaps and comparisons can't. See
   full record with SQL, so keep it to short ranges.
 - **Keep fast** (v1.3.3): the Site computes the dashboard's logs panels for each hour as it ends,
   so the last day opens from the cache. It costs a little background work every 10 minutes and some
-  Valkey memory per panel. The AWS WAF preset turns it on.
+  Valkey memory per panel. The AWS WAF preset turns it on. From v1.3.8 the background work on SQL,
+  span and metric panels has a [time limit](/docs/how-to/dashboards/#choose-the-time-range).
 - **Read only logs matching** (v1.3.3): a filter on a SQL panel, so its SQL loads only those logs
   instead of the whole project.
 - **Export and import** (v1.3.3): **Export** downloads a dashboard as JSON with its queries. To
