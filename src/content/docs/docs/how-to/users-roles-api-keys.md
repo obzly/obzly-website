@@ -107,7 +107,8 @@ Use one key per source, so you can revoke one without stopping the rest. A gener
 [data source](/docs/reference/data-sources/) config creates its own key when you leave **API key** empty.
 
 To rotate a key, create a new one, change the sender to it, wait until **Last used** on the old one stops moving,
-then delete the old one. To stop a key for a while, turn off its **Status** switch.
+then delete the old one. A collector with a disk buffer drops whatever it still holds for a deleted key, so
+wait until it has sent that too. To stop a key for a while, turn off its **Status** switch.
 
 :::caution[Leave Require API key on]
 **Project Settings → Security policies → Require API key** is on for new projects. Turned off, anyone who knows the

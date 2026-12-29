@@ -3,7 +3,7 @@ title: Upgrade
 description: Check that it is safe to upgrade, roll out in the right order, and roll back one release if needed.
 ---
 
-<!-- Source: obzly/docs/runbooks/upgrade.md, obzly/docs/releases/v1.1.0.md, obzly/docs/releases/v1.2.0.md, obzly/docs/releases/v1.3.6.md, obzly/docs/releases/v1.3.7.md, obzly/docs/releases/v1.3.8.md -->
+<!-- Source: obzly/docs/runbooks/upgrade.md, obzly/docs/releases/v1.1.0.md, obzly/docs/releases/v1.2.0.md, obzly/docs/releases/v1.3.6.md, obzly/docs/releases/v1.3.7.md, obzly/docs/releases/v1.3.8.md, obzly/docs/releases/v1.3.9.md, obzly/docs/releases/v1.3.10.md -->
 
 Obzly rolls forward one version at a time and can roll back one. **Obzly settings → Updates** (or
 `GET /api/v1/system/upgrade-status`, for admins) tells you whether it is safe to deploy the next
@@ -30,6 +30,75 @@ Warnings don't block an upgrade:
   durable);
 - broker replicas behind (roll brokers one at a time);
 - a failed integrity audit (run `reconcile`; see [Backup & restore](/docs/operations/backup-restore/)).
+
+## Upgrading to v1.3.10
+
+v1.3.10 makes one incident per outage, keeps logs when Kubernetes nodes come and go, adds an
+**Endpoints** page to project and Obzly settings, and lets large queries leave CPU for incoming data.
+**Upgrade the Sites first, in each one the brokers, then the workers, then the API and queriers**, then
+the control plane, then the probes. **Coming from v1.3.8, upgrade to v1.3.9 first** (see
+[Upgrading to v1.3.9](#upgrading-to-v139)).
+
+:::caution[Move liveness probes before you upgrade]
+`/api/v1/system/health` now fails (`503`) while Postgres doesn't answer. Point whatever restarts Obzly
+(liveness probes, Swarm, autoheal) at `/api/v1/system/live`, and load balancers and readiness probes at
+`/api/v1/system/ready`. Otherwise a database outage hits every replica at once. The Helm chart and the
+Kubernetes manifests already do this; change your own copy of the Compose file. Keep uptime monitors on
+`/system/health`.
+:::
+
+| Change | Who is affected | What to do |
+| --- | --- | --- |
+| **Two database migrations** add incident columns and indexes. The old version keeps working while they run | Installs with many incidents | Count the signals first (below). Don't upgrade while `pg_dump` or another long transaction runs |
+| **One incident per outage**, and a failing monitor's incident carries the monitor's name instead of `obzly-probe` | Everyone who uses incidents | Upgrade the probes too. Older incidents stay as they were. The page may show an error once or twice until all `api` pods are replaced |
+| **`INCIDENT_SESSION_RETENTION_DAYS`** now counts from an incident's end, not its start | Everyone | Nothing |
+| **Large queries follow the pod's CPU limit** and, from 3 CPUs on, leave one to incoming data | `api` and `all` pods | Remove a `GOMAXPROCS` below the pod's CPUs if you set one. Add CPU if queries feel slow |
+| **A memory limit larger than the machine** is sized down to the machine | Pods with such a limit | Set the memory request equal to the limit |
+| **Very large values written into SQL** are refused, such as `repeat('a', 1500000000)` | Saved panels and alert rules too | Lower the number |
+| **Obzly's own log lines** now have a level and an RFC 3339 time in UTC | Your own log parsers | Change them for the new format |
+| **MCP** refuses search text it used to misread, such as `level = error` | AI assistants and scripts | Use the [search-bar syntax](/docs/reference/log-query-api/#search-bar-syntax) |
+| **Trace and span ids** sent as OTLP/HTTP with JSON are now stored as sent | Senders that use JSON | Nothing. Logs and traces stored before keep their old ids. Protobuf and gRPC were right |
+| **Alert rules** on installs with separate `worker` pods read stored data only (not new) | Rules with short windows | Give them a window of 15 minutes or more |
+
+Collectors keep working unchanged. To get the new Kubernetes options and longer retries, generate the
+config again in **Data Sources** and apply it (see
+[Kubernetes](/docs/how-to/kubernetes-otel-collector/#update-an-existing-collector)). **If you added
+tolerations by hand**, set **Tainted nodes** to match first, or applying the new config removes the
+collectors from tainted nodes.
+
+Count the stored incident signals before you upgrade:
+
+```sql
+SELECT reltuples::bigint FROM pg_class WHERE relname = 'incident_session_signals';
+```
+
+The first new pod waits for the indexes, about a second per million signals (longer on a small
+database). Above 50 million, build the large one by hand first and let it finish, or the startup probe
+may stop the pod:
+
+```sql
+CREATE INDEX CONCURRENTLY idx_incident_session_signals_session_occurred
+    ON incident_session_signals (session_id, occurred_at);
+```
+
+## Upgrading to v1.3.9
+
+v1.3.9 stops broker restarts losing log batches, sends much less traffic between zones, and lets
+collectors keep unsent data on disk. There is no migration. **Upgrade the Sites first, in each one the
+brokers, then the workers, then the API and queriers**, then the control plane, then the probes.
+
+| Change | Who is affected | What to do |
+| --- | --- | --- |
+| **`INGEST_CONSUMER_REPLICAS`** that differs from `JETSTREAM_REPLICAS` stops the pod at startup | Installs that set it | Remove it |
+| **A broker that restarted on the old version** can still lose batches until workers have written them | Three-broker Sites | If one restarted in the last 10 minutes, wait before you upgrade |
+| **Batches are compressed** once every worker and API pod has run v1.3.9 for 10 minutes | Everyone with brokers | Nothing. Read [Rolling back](#rolling-back) before going back to v1.3.8 |
+| **API and worker pods use the broker in their zone** | Three brokers on Kubernetes 1.31 or later | Run them in the brokers' zones. `broker.followZone: false` turns it off |
+| **Collectors wait on disk** when Obzly is busy or unreachable | Collectors you generate again | Check the free disk first: up to 3 GiB per machine, 6 GiB on Windows |
+| **Data sent with a deleted API key is dropped**, including what waits on disk | Whoever rotates keys | Move collectors to the new key before you delete the old one |
+| **Late rows** show in queries over older ranges only once a worker has written them | Senders over an hour late | Nothing. It takes about 10 minutes |
+| **`sslmode=verify-ca` without a root certificate** now checks the server's host name, and Postgres 14 is no longer supported | Installs that match either | Set `sslrootcert`; use Postgres 15 or later |
+| **The bundled Valkey restarts once** for a new image | Helm and Compose installs | Nothing. Sign-in and live tail wait for it |
+| **OBI is now v0.15.2** and renames many application spans | Clusters that run OBI | Check alerts and dashboards before you apply its new manifests |
 
 ## Upgrading to v1.3.8
 
@@ -385,6 +454,11 @@ None of these is needed, and each is safe to do later on its own:
 
 ## Releases that need action
 
+- **v1.3.10** (one incident per outage, collector options, Endpoints page): see
+  [Upgrading to v1.3.10](#upgrading-to-v1310). Two migrations. Move liveness probes off
+  `/api/v1/system/health` first.
+- **v1.3.9** (broker restarts keep batches, less broker traffic, collectors queue on disk): see
+  [Upgrading to v1.3.9](#upgrading-to-v139). No migrations. Remove `INGEST_CONSUMER_REPLICAS`.
 - **v1.3.8** (DuckDB recovery, pods stay within their data volume): see
   [Upgrading to v1.3.8](#upgrading-to-v138). One migration. Larger Helm volume defaults; set
   `SCRATCH_DISK_LIMIT` with your own manifests.
@@ -517,7 +591,7 @@ The full list, with every detail, is the
    and must not be more than one version newer than the Sites it proxies.
 2. **Within a Site**: brokers one at a time (the PodDisruptionBudget allows one), then workers, then
    `api` and queriers. Migrations run at startup, under a lock, on whichever pod starts first; the
-   others wait. Startup probes allow 3.5 minutes for them.
+   others wait. Startup probes allow 10 minutes for them.
 3. **After each Site**: **Updates** shows the new version, and the expanded row shows the schema up
    to date.
 
@@ -537,6 +611,11 @@ warning) and keep working, because migrations are additive: a release expands th
 cleanup comes a release later. The upgrade status refuses a rollback of two releases as a blocker; if
 you must go back further, restore Postgres instead (see
 [Backup & restore](/docs/operations/backup-restore/)).
+
+**From v1.3.9 or later back to a version before v1.3.9**, first set `INGEST_COMPRESSION=off` on every
+pod and check that `obzly_ingest_compression_active` is 0. Then wait at least 15 minutes, and until
+`obzly_jetstream_stream_oldest_batch_age_seconds` is lower, for every stream, than the time since the
+last pod changed. Older workers drop compressed batches.
 
 With Helm, roll back with `helm rollback`, which restores the previous chart together with its
 image, rather than pinning an older `image.tag` on the new chart. From v1.2.5, rolling back is safe

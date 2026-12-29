@@ -88,6 +88,10 @@ or p95, the rule counts the matching lines instead. Set the threshold and channe
 
 ### SQL results
 
+From v1.3.10, a mistake in the SQL shows the place in the statement and a hint, and a result that isn't
+a number, such as a rate over zero logs, is empty instead of failing the query. A statement whose numbers
+would make a huge value, such as `repeat('a', 1500000000)`, is refused.
+
 SQL results have the same **Lines** / **Chart** switch. The chart follows the shape of the result:
 
 - A time column and numbers draw a **Time series**.

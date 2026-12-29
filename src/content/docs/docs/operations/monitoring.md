@@ -64,6 +64,10 @@ visitor data, chart `obzly_rum_requests_total{result}` on a Site and
 Load it with Prometheus `rule_files:`, or wrap the `groups:` list in a `PrometheusRule` for the
 Prometheus Operator.
 
+From v1.3.9, `ObzlyIngestBufferBehind` warns when the oldest batch in a buffer has waited over 45
+minutes (`obzly_jetstream_stream_oldest_batch_age_seconds`; up to `INGEST_L0_MAX_AGE` is normal).
+Compressed batches fill a buffer slowly, so it can be far behind and still look nearly empty.
+
 From v1.3.8, watch `obzly_scratch_disk_used_bytes` against `obzly_scratch_disk_limit_bytes`, the
 share of a pod's data volume in use, and `obzly_duckdb_reopened_total`. The second counts query
 databases replaced after an internal DuckDB error: Obzly recovers by itself, but if it keeps rising,
@@ -114,6 +118,18 @@ single restart or a short blip. The page still shows them, marked *Not alerting*
 queries, refused ingest and object storage errors alert only when they happen in at least 3 of the
 last 10 minutes. A channel with **Send Obzly health alerts** cleared gets none; see
 [notification channels](/docs/how-to/alerts/#2-add-a-notification-channel).
+
+## Health endpoints
+
+For checks from outside, use the endpoint that matches what the checker does:
+
+| Endpoint | Use it for | Fails with `503` when |
+| --- | --- | --- |
+| `/api/v1/system/health` | Uptime monitors | Postgres doesn't answer (from v1.3.10) or the disk is over 95% full |
+| `/api/v1/system/ready` | Load balancers and readiness probes | The instance is shutting down or its disk is over 95% full |
+| `/api/v1/system/live` | Liveness probes and anything else that restarts Obzly | The server doesn't answer |
+
+Don't restart on `/system/health`: a database outage would restart every replica at once.
 
 ## Upgrade status
 

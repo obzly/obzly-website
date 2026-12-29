@@ -224,7 +224,7 @@ which renders as `📣❗🚨 [FIRING] High: Checkout error rate`.
 | `.Project.Name`, `.Site.Name` | The project and the Site (empty on a standalone install) |
 | `.Source` | `metrics`, `logs`, `traces` and so on, or `incident` |
 | `.Link` | Opens the alert or incident in Obzly, empty when no address is set (see [Links](#links-in-messages)) |
-| `.Incident` | Incident notifications only: `.Services`, `.SignalCount`, `.ErrorLogs`, `.ErrorSpans` and `.TopServices` (each with `.Name`, `.ErrorLogs`, `.ErrorSpans`, `.Total`). Wrap it in `{{if .Incident}}` |
+| `.Incident` | Incident notifications only: `.Services`, `.SignalCount`, `.ErrorLogs`, `.ErrorSpans`, `.TopServices` (each with `.Name`, `.ErrorLogs`, `.ErrorSpans`, `.Total`) and, from v1.3.10, `.Monitor` (the monitor's name when a synthetic monitor failed, else empty). Wrap it in `{{if .Incident}}` |
 
 Helpers: `upper`, `lower`, `title`, `trim`, `truncate`, `join`, `default`, `contains`,
 `hasPrefix`, `hasSuffix`, and `label` (one label, for example `{{label .Labels "service_name"}}`).
@@ -259,14 +259,14 @@ notifications**):
 | Setting | Default | Meaning |
 | --- | --- | --- |
 | **Notify when an incident opens** | Off | Turns incident notifications on |
-| **Also notify when it ends** | Off | Notify again when no new errors arrived in its services for 15 minutes |
+| **Also notify when it ends** | Off | Notify again when no new failures arrived for 15 minutes, or longer for a monitor that runs rarely |
 | **When an incident has at least** | 3 error signals, or 2 services | Smaller incidents don't notify |
 | **Severity** | High | The severity incident notifications are sent at |
 | **Notify** | | Channels available to the project. At least one is needed to turn notifications on |
 
-Sessions that keep arriving for the same services count as one incident: a session sharing a
-service with an open incident within 15 minutes joins it. Each incident therefore notifies once
-when it opens and once when it ends.
+An incident goes on while its services keep logging errors or failing spans, and sessions that share
+a service within 15 minutes count as one. Each incident therefore notifies once when it opens and once
+when it ends. A failing synthetic monitor is an [incident of its own](/docs/how-to/incidents/#failing-monitors).
 
 Incident notifications use each channel's message template and go through the same delivery queue
 as alerts. They carry the labels `alertname=Incident`, `obzly_kind=incident` and `severity`, so a

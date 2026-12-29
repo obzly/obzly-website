@@ -102,7 +102,10 @@ may reach: Sites, projects, toolsets, whether writes are on, and the limits that
 
 Every tool call, resource read and write is recorded in the audit log of the server that serves
 `/mcp`: the tool, Site, project, token or app, the outcome and the result size. Arguments are never
-stored, only a digest of them, since a search can quote sensitive text.
+stored, only a digest of them, since a search can quote sensitive text. A write that ran is the
+exception: its entry has the change and its arguments. From v1.3.10, a failed or refused call also has
+its [kind](https://github.com/obzly/obzly/blob/main/docs/MCP_ACCESS.md), such as `bad_arguments`, `scope`,
+`rate_limited` or `timeout`, and the client's name.
 
 - **You** see each of your tokens' and apps' calls and failures over the last 30 days, and the 50
   most recent calls, under **Profile → AI assistant access**.
@@ -240,13 +243,14 @@ Amounts are never added across currencies, and Obzly never changes anything in y
 `explain_logs`, `log_volume`, `log_health_map`, `trace_summary`, `service_errors`, `service_map`,
 `query_metrics`, `web_analytics_report` and `run_saved_query`) run as query jobs on the Site:
 
-- A query that finishes within 20 seconds answers as usual.
+- A query that finishes within 20 seconds answers as usual (45 seconds, from v1.3.10, for a client that
+  shows progress).
 - A slower one returns `status: running`, its progress and a short `queryId`, and keeps running for
   up to 10 minutes (`QUERY_JOB_TIMEOUT_SECONDS`).
 
 | Tool | What it does |
 | --- | --- |
-| `get_query_result` | Waits up to 20 s for a running query, then returns its result or its progress |
+| `get_query_result` | Waits up to 20 s (45 s with progress) for a running query, then returns its result or its progress |
 | `query_result_sql` | Runs a read-only DuckDB `SELECT` over a finished query's rows (up to 100,000), without reading the logs again |
 | `cancel_query` | Stops a running query |
 

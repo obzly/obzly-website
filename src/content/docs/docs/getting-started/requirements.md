@@ -5,7 +5,7 @@ description: What a Docker or Kubernetes installation of Obzly needs - hosts, ve
 
 Obzly runs as one image, `ghcr.io/obzly/obzly`, next to Postgres and Valkey. On Docker it starts
 as a single container on one host; on Kubernetes the Helm chart runs each role as its own tier.
-This page lists what each needs, using the defaults that ship with Obzly v1.3.8.
+This page lists what each needs, using the defaults that ship with Obzly v1.3.10.
 
 ## At a glance
 
@@ -123,6 +123,9 @@ that runs out first restarts in a loop. The `emptyDir` sizes are caps, not reser
 room for them: a pod that grows past its cap is evicted. From v1.3.8 the chart tells the `api`,
 `worker` and `querier` pods their cap (`SCRATCH_DISK_LIMIT`), so they keep their cache, temporary
 query files and results inside it.
+
+Large queries on the `api` pods run on as many threads as the CPU limit allows, less one from 3 CPUs on
+so that incoming data keeps one (v1.3.10). Raise the `api` CPU limit if SQL queries are slow.
 
 Brokers keep about an hour of ingest. Size `broker.storage.size` for that, and keep the three
 `broker.streamMaxBytes` (one per signal) inside it. `broker.replicas` is 3 or 1; 2 is refused.

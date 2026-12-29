@@ -293,6 +293,10 @@ run, `attempts` and each failed try.
 | `synthetics_dns_answers` | Records returned (DNS) |
 | `synthetics_icmp_rtt_seconds`, `synthetics_icmp_jitter_seconds`, `synthetics_icmp_loss_ratio` | ICMP |
 
+From v1.3.10, failed runs also appear on the destination project's
+[Incidents](/docs/how-to/incidents/#failing-monitors) page as an incident named after the monitor, and
+each log line carries how often the monitor runs (`interval_seconds`).
+
 For example, locations whose latest run of `api-gateway` failed:
 
 ```text
