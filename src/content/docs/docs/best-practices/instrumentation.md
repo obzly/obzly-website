@@ -129,7 +129,8 @@ service:
   loses nothing. The directory must exist and be on a volume that survives the restart.
 - **`max_elapsed_time: 0s`** retries without giving up. Obzly answers `429` when a project is over its
   limit or the buffer is full, and expects the sender to come back.
-- **The batch size** of 2,500 is what Obzly's own generated configs use.
+- **The batch size** of 2,500 stays within Obzly's 5,000-record limit. Obzly's generated configs use
+  1,000, which also keeps long log lines within the 10 MB a request.
 
 `otlp_http` is the exporter's name in recent collector releases. Older ones call it `otlphttp`.
 

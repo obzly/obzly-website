@@ -168,8 +168,10 @@ If nothing arrives, look for `401` or `connection refused` in the collector's lo
 - **Host name.** The collector detects it, along with EC2, Google Cloud and Azure details. Set
   `OTEL_RESOURCE_ATTRIBUTES` in the collector's environment to override one, for example
   `host.name=edge-01`.
-- **Batch size.** Keep `send_batch_max_size: 2500`. Obzly refuses a request with more than 5,000 logs as a
-  whole.
+- **Batch size.** Keep the `send_batch_max_size` of the generated config (1,000 from v1.3.9). Obzly
+  refuses a request with more than 5,000 logs as a whole.
+- **Outages.** From v1.3.9, data that can't be sent waits on the machine's disk, up to 1 GiB each for
+  logs, traces and metrics.
 - **Self-signed certificate.** If Obzly uses one, uncomment the `tls` lines under the exporter.
 - **Rotating the key.** Generate a new config, put its key in place of the old one, restart the collector, and
   delete the old key under **Project Settings → API keys**.

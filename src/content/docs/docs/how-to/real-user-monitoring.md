@@ -109,7 +109,7 @@ metadata:
     alb.ingress.kubernetes.io/target-type: ip
     alb.ingress.kubernetes.io/listen-ports: '[{"HTTPS":443}]'
     alb.ingress.kubernetes.io/certificate-arn: <your certificate>
-    alb.ingress.kubernetes.io/healthcheck-path: /api/v1/system/health
+    alb.ingress.kubernetes.io/healthcheck-path: /api/v1/system/ready
 spec:
   ingressClassName: alb
   # No defaultBackend and no rule without a host: other names must not reach Obzly.

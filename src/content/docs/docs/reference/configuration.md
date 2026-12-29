@@ -95,15 +95,18 @@ Before you use a bucket or container:
 | --- | --- | --- |
 | `INGEST_BUFFER` | `valkey` (no buffer) | `jetstream`: a batch is acknowledged once the brokers hold it. In `all` mode the broker runs in-process |
 | `NATS_URL` | empty | The broker cluster's client URL(s), comma-separated. Set on `api`, `worker` and `querier` |
+| `NATS_FOLLOW_ZONE` | `false` (`true` in the Helm chart with three brokers) | From v1.3.9, on `api` and `worker`: stay on the broker that the Service at `NATS_URL` prefers, and go back to it after a broker restart. For a Service with `trafficDistribution: PreferClose` (Kubernetes 1.31), which picks the broker in the pod's zone. Needs a single URL |
 | `NATS_TOKEN` | empty | Shared by brokers and their clients. Required wherever NATS listens on the network |
 | `NATS_SERVER_NAME` | hostname | Unique per broker (the pod name in a StatefulSet) |
 | `NATS_CLUSTER_NAME`, `NATS_ROUTES` | empty | The broker cluster: `nats-route://host:6222` of every broker, itself included |
 | `NATS_PORT`, `NATS_CLUSTER_PORT`, `NATS_MONITOR_PORT` | `4222`, `6222`, `8222` | Broker listeners for clients, peers, and monitoring and health probes |
 | `JETSTREAM_DIR` | `$LOGS_DATA_DIR/jetstream` | The broker's file store (a PVC on Kubernetes) |
 | `JETSTREAM_REPLICAS` | `3` with routes, else `1` | Ingest stream replicas |
-| `INGEST_STREAM_MAX_BYTES` | 10 GiB | Each signal's buffer. When it is full, ingest answers `429` / `RESOURCE_EXHAUSTED`. All three signals' buffers must fit the broker volume |
+| `INGEST_STREAM_MAX_BYTES` | 10 GiB | Each signal's buffer. When it is full, ingest answers `429` / `RESOURCE_EXHAUSTED`. All three signals' buffers must fit the broker volume. Compressed batches take about a fifth of the space, so the buffer lasts several times longer |
 | `INGEST_L0_TARGET_BYTES` | 64 MiB | A worker writes a project's first-level segment once this much is buffered... |
-| `INGEST_L0_MAX_AGE` | `1h` (at least `5m`) | ...or once the oldest batch is this old. Buffered rows are searchable in the meantime |
+| `INGEST_L0_MAX_AGE` | `10m` (at least `5m`; `1h` before v1.3.5) | ...or once the oldest batch is this old. Buffered rows are searchable in the meantime. With separate `worker` pods, alert rules read stored rows only, so give them a longer window than this |
+| `INGEST_COMPRESSION` | `auto` | From v1.3.9. `auto` compresses batches on their way through the brokers, to about a fifth for typical logs, once every `worker` and `api` replica can read them. `off` publishes plain JSON. [Set it before rolling back below v1.3.9](/docs/operations/upgrade/#rolling-back) |
+| `INGEST_CONSUMER_REPLICAS` | `0` (follow `JETSTREAM_REPLICAS`) | Leave it empty. From v1.3.9 a pod with a different count refuses to start |
 | `INGEST_SHARD_BALANCE` | `load` | How workers share the ingest shards. `load` spreads each signal's load across workers in proportion to their CPU, moving busy shards to workers with room; `count` gives each worker an even number of shards |
 | `INGEST_LANES` | `auto` | `auto` gives a project busier than half a worker more lanes, so several workers write it, and fewer once it quietens (needs `INGEST_SHARD_BALANCE=load`). `off` keeps every project on one shard |
 | `INGEST_MAX_LANES` | `8` | The most lanes one project gets per signal (1 to 64) |
@@ -147,7 +150,7 @@ Before you use a bucket or container:
 | `SPILL_DISK_BUDGET` | `12GB`, or 1.5 times `QUERIER_SPILL_MAX_SIZE` when that is more | The most disk one replica's queries, searches and merges spill together; each still stops at `QUERIER_SPILL_MAX_SIZE`, and a new one gets 256 MB when the budget is used up. Up to v1.3.7 it covered only SQL-mode queries, SQL panels and MCP query results |
 | `QUERIER_WARM_HOURS` | `24` | On start, an executor downloads its share of this many hours of segments into its cache (up to half of `COLD_CACHE_MAX_SIZE_MB`), and from then on each segment it owns as it is uploaded. `0` turns both off |
 | `QUERIER_WARM_WAIT_SECONDS` | `300` | An executor that starts while others are running (a rolling update) warms its share before it takes queries, for at most this long, so the rollout waits for it while the others serve. `0` joins at once |
-| `QUERY_CACHE_TTL_HOURS` | `24` | Histograms and dashboard logs panels (series, stats and top N) keep each finished hour in Valkey this long, so repeating a query only scans what changed. Dashboards marked **Keep fast** have the finished hours of their logs panels computed every 10 minutes. `0` turns both off |
+| `QUERY_CACHE_TTL_HOURS` | `24` | Histograms and dashboard logs panels (series, stats and top N) keep each finished hour in Valkey this long, so repeating a query only scans what changed (30 minutes when the range ended 1 to 20 hours ago, as late rows may still be on their way). Dashboards marked **Keep fast** have the finished hours of their logs panels computed every 10 minutes. `0` turns both off |
 | `METRICS_PARTIALS_1M_DAYS` | `7` | Days of 1-minute metric partials workers build and keep. They answer PromQL at a 1-minute step without reading samples and take about 75% of the samples' size. Older hours keep 5-minute partials. `0` builds none and drops existing ones. Set it on `worker` and `api` replicas alike |
 | `LOG_CONTEXT_DEFAULT_FIELDS` | empty | Comma-separated fields added to the default scope of "Show logs around" (the log's cluster, namespace, deployment/statefulset/daemonset/job, container and service), for example `team` |
 | `QUERY_PARTIAL_DOWNLOADS` | `true` | Read only the columns a query needs from a large cold segment (ranged reads into a sparse cache file) instead of downloading the whole segment |

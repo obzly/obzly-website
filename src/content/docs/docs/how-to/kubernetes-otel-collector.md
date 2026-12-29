@@ -42,6 +42,9 @@ manifest with a dedicated API key already in it.
    | Exclude namespaces | empty | Logs and pod metrics from these namespaces are not collected. Comma-separated, `*` and `?` wildcards allowed, for example `kube-system, monitoring-*` |
    | Only these namespaces | empty (all) | If set, only these namespaces are collected, minus any excluded ones. Node-level metrics are always collected |
    | Exclude pods | empty | Skip logs and metrics from pods whose name matches, in any namespace, for example `noisy-batch-*` |
+   | Disk buffer (GiB) | 1 (0.1 to 5) | What each collector keeps on its node while Obzly is busy or unreachable, and sends later. Logs, traces and metrics can each use this much, so keep three times as much disk free, beyond what Kubernetes needs before it evicts pods |
+   | Tainted nodes | Only nodes Karpenter is removing | Which tainted nodes also get a collector: **Skip tainted nodes**, the default, or **Run on every node, whatever its taints** (Linux only, not Fargate or virtual nodes) |
+   | Make room on full nodes | off | Adds a PriorityClass, so Kubernetes evicts other pods, possibly your own apps, to start a collector on a full node. Without it, the collector waits and that node sends nothing |
    | Cluster agent | on | Adds one small Deployment that reads pod phase, restarts, replica counts and node readiness from the Kubernetes API, read-only. Infrastructure uses them for health |
    | Limit utilization metrics | off | Adds pod and container CPU and memory as a share of their limits. Needs the `nodes/proxy` permission, which also reaches the kubelet's exec API on every node |
    | Use host network | off | Runs the collector on each node's network. Needed on EKS Auto Mode, and on any node with an instance-metadata hop limit of 1, to get cloud and host attributes. Node network metrics then report the node's interfaces. Ports 4317, 4318 and 13133 (health check) must be free on every node, and OTLP listens on the node's IP without authentication |
@@ -50,7 +53,9 @@ manifest with a dedicated API key already in it.
 
 :::caution[The manifest contains a secret]
 The API key is embedded in the manifest's Secret and shown only once. Store the file somewhere
-safe. To rotate the key, delete it on the project's **API Keys** page and generate a new config.
+safe. To rotate the key, generate a new config, apply it, wait for the rollout to finish, and only
+then delete the old key on the project's **API Keys** page. Data sent with a deleted key is dropped,
+including what waits on the nodes' disks.
 :::
 
 ## Apply it
@@ -68,10 +73,13 @@ kubectl -n obzly-otel logs daemonset/obzly-otel-collector
 kubectl -n obzly-otel logs deployment/obzly-otel-cluster-agent
 ```
 
-Pod logs appear in **Search** shortly after they are written. The first time the collector sees a
-log file it starts at the end, so lines written before it started are not sent. After that it
-keeps each file's read offset on the node, so a restart or rollout of the collector neither skips
-nor re-sends lines. Metrics appear on the next 30-second scrape.
+Pod logs appear in **Search** shortly after they are written. From v1.3.10 the collector reads a log
+file it hasn't seen from the beginning, so a new node also sends what its pods logged before the
+collector started. A first install on nodes already in use therefore sends what their log files hold
+(usually up to 10 MiB a container); to skip that, change `start_at` to `end` before the first apply,
+then change it back and apply again once every collector is ready. After that the collector keeps each
+file's read offset on the node, so a restart or rollout neither skips nor re-sends lines. Metrics appear
+on the next 30-second scrape.
 
 For ready-made views, create a dashboard from the **Kubernetes Pods & Nodes** or
 **K8S Cluster Overview (Grafana 15661)** template on the **Dashboards** page.
@@ -92,6 +100,18 @@ When Obzly's manifest changes, generate it again from **Data Sources** and re-ap
   collect them.
 - **The cluster agent**, on by default. Clear **Cluster agent** to leave it out.
 
+From v1.3.9 and v1.3.10, a newly generated manifest also:
+
+- **Waits instead of dropping.** Each collector keeps unsent data on its node's disk (**Disk buffer**)
+  and retries until it is in, also after a restart. The cluster agent keeps up to 32 MiB of metrics in
+  memory.
+- **Stays on nodes Karpenter is removing**, until the machine stops, so their last logs arrive.
+- **Sends what pods logged before the collector started** on a new node. Nodes that already run the
+  collector go on where they were and send nothing twice.
+- **Sends fewer, larger requests**: every second, at most 1,000 records each.
+
+If you added tolerations by hand, set **Tainted nodes** to match before you generate.
+
 If one project receives several clusters, set **Cluster name** on each.
 
 ## What the manifest deploys
@@ -100,7 +120,7 @@ The generated file contains a Namespace, a Secret holding the API key, a ConfigM
 collector config, a ServiceAccount with a ClusterRole and binding, a Service on ports 4317 and
 4318, and the DaemonSet itself (image `otel/opentelemetry-collector-contrib:0.166.0`, requesting
 100m CPU and 128Mi memory, limited to 512Mi memory). The DaemonSet mounts `/var/lib/otelcol` from
-the node (created if missing) for file offsets, and an init container (`busybox:1.37.0`) hands it to
+the node (created if missing) for file offsets and data waiting to be sent, and an init container (`busybox:1.37.0`) hands it to
 the collector's user.
 
 With the cluster agent, the file also contains a second ConfigMap, ServiceAccount, ClusterRole and
@@ -118,6 +138,10 @@ extensions:
   # Keeps file_log's read offsets on the node.
   file_storage:
     directory: /var/lib/otelcol/file_storage
+  # Keeps data waiting for Obzly on the node.
+  file_storage/queue:
+    directory: /var/lib/otelcol/file_storage/queue-kubernetes
+    create_directory: true
 
 receivers:
   # Tails every container's log files on this node; start_at applies only
@@ -125,8 +149,11 @@ receivers:
   file_log:
     include: ["/var/log/pods/*/*/*.log"]
     exclude: ["/var/log/pods/obzly-otel_obzly-otel-collector*/*/*.log"]
-    start_at: end
+    start_at: beginning
     storage: file_storage
+    retry_on_failure:
+      enabled: true
+      max_elapsed_time: 0s
     include_file_path: true
     include_file_name: false
     operators:
@@ -166,8 +193,9 @@ processors:
     limit_percentage: 80
     spike_limit_percentage: 25
   batch:
-    send_batch_size: 2500
-    send_batch_max_size: 2500
+    timeout: 1s
+    send_batch_size: 1000
+    send_batch_max_size: 1000
   # Obzly refuses empty messages.
   filter/blank_lines:
     error_mode: ignore
@@ -206,9 +234,16 @@ exporters:
     endpoint: "https://obzly.harborline.example"
     headers:
       X-API-Key: "${env:OBZLY_API_KEY}"
+    sending_queue:
+      storage: file_storage/queue
+      sizer: bytes
+      queue_size: 1073741824 # 1 GiB for each signal
+      block_on_overflow: true
+    retry_on_failure:
+      max_elapsed_time: 0s
 
 service:
-  extensions: [health_check, file_storage]
+  extensions: [health_check, file_storage, file_storage/queue]
   pipelines:
     logs:
       receivers: [file_log, otlp]
@@ -231,8 +266,8 @@ read.
 
 A few details worth knowing:
 
-- **Batch size.** `send_batch_max_size: 2500` keeps each export under Obzly's per-request batch
-  limit. Obzly rejects an oversized request as a whole, so keep this cap if you edit the config.
+- **Batch size.** `send_batch_max_size: 1000` keeps each export under Obzly's per-request limits.
+  Obzly rejects an oversized request as a whole, so keep this cap if you edit the config.
 - **Kubelet access.** The ClusterRole grants `get` on `nodes/stats` for `kubelet_stats` (and on
   `nodes/proxy` only with **Limit utilization metrics**), and `get`/`list`/`watch` on pods, namespaces, nodes, ReplicaSets and Jobs for
   `k8s_attributes` (ReplicaSets resolve `k8s.deployment.name`, Jobs resolve `k8s.cronjob.name`). The kubelet is

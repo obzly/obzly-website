@@ -37,14 +37,25 @@ Collector-based configs share a few conventions:
 - **OTLP/HTTP export.** The exporter uses the same host and port you use to reach the UI, so any
   TLS or reverse proxy in front of Obzly already works. The API key is sent in the `X-API-Key`
   header, read from the `OBZLY_API_KEY` environment variable.
-- **Batch size cap.** A `batch` processor caps each export at 2,500 records. Obzly rejects a
-  single request above its own batch limit as a whole, so keep this cap if you edit the config.
+- **Batch size cap.** A `batch` processor sends every second and caps each export at 1,000 records
+  (from v1.3.9; 2,500 before). Obzly rejects a single request above its own limits as a whole, so keep
+  this cap if you edit the config.
+- **Data waits on disk.** From v1.3.9, configs that read log files keep up to 1 GiB each for logs,
+  traces and metrics while Obzly is busy or unreachable, and send it later. Check the free disk (on
+  Windows, twice as much), and move a collector to a new API key before you delete the old one: data sent
+  with a deleted key is dropped.
+- **Compressed uploads.** Collectors compress what they send, and from v1.3.9 the Fluent Bit config
+  does too.
 - **Resource detection.** A `resource_detection` processor fills in cloud and host attributes
   (`cloud.provider`, `cloud.region`, `host.name`, `os.type` and so on) from wherever the
   collector runs. Values you set in `OTEL_RESOURCE_ATTRIBUTES` win over detected ones.
 - **Pinned image.** Collector configs use `otel/opentelemetry-collector-contrib:0.166.0`, a
   version known to work when the config was generated. Check for newer collector releases before
   deploying to production.
+
+A config changes on a machine only when you generate it again and apply it. To point your own tools at
+Obzly, **Project settings → Endpoints** (v1.3.10) lists the addresses for OTLP, Prometheus remote write,
+websites, Grafana data sources and MCP, with the key each one needs.
 
 Attribute names are normalized on arrival (`k8s.pod.name` is stored as `k8s_pod_name`). See
 [Grafana via the PromQL API](/docs/how-to/grafana-promql/#attribute-names).

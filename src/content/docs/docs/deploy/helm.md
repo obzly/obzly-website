@@ -131,6 +131,9 @@ acknowledged batches stay on the broker volumes. See the
   keep three times `broker.streamMaxBytes` inside it.
 - **`broker.replicas`**: `3` (streams replicated three ways, one pod per zone) or `1` (no
   failover). `2` is refused.
+- **`broker.followZone`** (on by default, v1.3.9): with three brokers on Kubernetes 1.31 or later, `api`
+  and `worker` pods use the broker in their own zone, which saves cross-zone traffic. Run them in the
+  brokers' zones. Some network plugins need a setting to honour it; without it nothing changes.
 - **`broker.hostSpread`** (on by default): one broker per node, since two brokers on one node lose
   quorum with it. Brokers request a full CPU each and are limited to 4Gi of memory
   (`broker.resources`): a broker replays its streams' Raft logs into memory when it starts. A broker that stopped

@@ -59,8 +59,8 @@ If you get `200`, compare the sender's settings with these:
   its [relay](/docs/deploy/multi-site/#send-telemetry-through-the-control-plane).
 - **A signal may be off.** Check that `OTEL_LOGS_EXPORTER` and its siblings aren't `none`, and that a collector has a
   pipeline for that signal.
-- **The start position.** The generated collector configs read log files from the end, so lines written before the
-  collector started aren't sent.
+- **The start position.** The generated configs read log files from the end, so lines written before the
+  collector started aren't sent. The Kubernetes config reads from the beginning from v1.3.10.
 
 ### Keys and scopes
 
@@ -83,6 +83,7 @@ last 24 hours, per attempt, so a request retried five times counts five times.
 | **Ingest buffer full**, **Ingest briefly unavailable** | No, senders retry | If it lasts, tell your operator. See [Monitoring](/docs/operations/monitoring/) |
 | **Empty message** | Only the blank lines | Drop blank lines in the collector. The generated configs do |
 | **Request over the size limit** | Yes | Lower the batch size. See [Size limits](#size-limits) |
+| A metric value that isn't a number, or one record over 8 MB (v1.3.9) | Only that record | Fix it at the sender. The rest of the request is stored |
 | `INVALID_TIMESTAMP` | Yes, those spans or samples | Fix the clock or the unit. A time in seconds sent as nanoseconds is a common cause |
 
 A sender retries only for so long. If a limit stays exceeded, its queue fills and it drops data itself, which only its
@@ -114,7 +115,7 @@ Prometheus remote write gets `503` where OTLP gets `429`. See
 | Spans per request | 50,000 | The whole request is refused |
 | Metric samples per request | 200,000 | The whole request is refused |
 | OTLP body, before and after decompression | 32 MiB | The whole request is refused |
-| Plain HTTP batch | 10 MB | The whole request is refused |
+| One log request, OTLP or plain HTTP | 10 MB of log records | The whole request is refused |
 | One log message | The project's **Maximum log size (KB)**, 64 by default | Stored, cut to fit |
 
 In a collector, cap the batches:
@@ -122,8 +123,8 @@ In a collector, cap the batches:
 ```yaml
 processors:
   batch:
-    send_batch_size: 2500
-    send_batch_max_size: 2500
+    send_batch_size: 1000
+    send_batch_max_size: 1000
 ```
 
 ### Domain and IP filters

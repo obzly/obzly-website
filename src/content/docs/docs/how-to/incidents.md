@@ -9,7 +9,8 @@ An **incident** is a group of errors that happened together. When one failure sp
 services, the **Incidents** page shows one entry with every error log and failed span in it, instead of
 a list per service.
 
-Incidents need no rules. Obzly builds them for every project that receives error logs or failed spans.
+Incidents need no rules. Obzly builds them for every project that receives error logs or failed spans,
+including the failed runs of its synthetic monitors.
 
 ## Before you start
 
@@ -28,24 +29,38 @@ Once a minute, a worker reads the new error logs and failed spans of each projec
 1. **By service and time.** Errors of one service in the same 5-minute window form a session.
 2. **Across services.** Sessions of different services become one only when they share a trace ID and
    the project's spans show that one service calls the other.
+3. **One per outage** (v1.3.10). Later errors of the same services are added to the incident, and it
+   grows, as long as less than 15 minutes pass between them. Errors that arrive up to 15 minutes late
+   still join it.
 
-So two unrelated services that fail in the same minute stay apart.
+So two unrelated services that fail in the same minute stay apart, and a long outage is one incident.
 
 :::note[What it doesn't do]
 The grouping uses time, trace IDs and the calls between services. It isn't machine learning, and it
-doesn't name the root cause. The windows are fixed, so an incident that crosses a window's edge can show
-as two sessions. Metrics aren't used.
+doesn't name the root cause. Metrics aren't used.
 :::
+
+## Failing monitors
+
+From v1.3.10, the failed runs of a [synthetic monitor](/docs/how-to/synthetics/) are an incident of
+that monitor, named after it and kept apart from your services' incidents. It goes on while the monitor
+keeps failing, from any location, and ends when no run has failed for twice the monitor's interval plus
+5 minutes (at least 15 minutes, at most 6 hours). On a control plane, **Open monitor** takes you to it.
+
+Upgrade the probes too: older probes don't say how often a monitor runs, so a monitor that runs less
+often than every 15 minutes gets an incident for each failed run.
 
 ## Investigate an incident
 
-1. Open **Incidents**. The page lists up to 50 sessions with their **Service**, **Window**, **Trigger
-   type**, **Trigger summary** and **Created at**.
+1. Open **Incidents**. The page lists up to 50 sessions, latest activity first, with their **Service or
+   monitor**, **Window**, **Trigger type**, **Trigger summary** and **Created at**. One still going on is
+   marked **Ongoing**.
 2. Click one.
 3. Read **Signals** from the top. They are listed oldest first, so the first is often closest to the
-   cause.
-4. Look at **Impact by service**, the count of error logs and failed spans per service in the window. It
-   is counted when you open the page.
+   cause. A long incident shows its first 100 and latest 200.
+4. Look at **Impact by service**, the count of error logs and failed spans per service in the window (at
+   most its last 24 hours), counted when you open the page. A monitor's incident shows **Failed runs**
+   instead.
 5. Copy a signal's trace ID and [open the trace](/docs/how-to/traces/), or search the logs with
    `trace_id=<the ID>`.
 
@@ -56,12 +71,11 @@ available.
 
 1. On **Incidents**, click the gear icon (**Incident notifications**).
 2. Turn on **Notify when an incident opens**. Turn on **Also notify when it ends** for a second message
-   once its services have logged no new errors for 15 minutes.
+   once it has had no new failures for 15 minutes (longer for a monitor that runs rarely).
 3. Set how big an incident must be: at least 3 error signals or 2 services by default.
 4. Pick the **Severity** (High by default) and the channels under **Notify**, and save.
 
-Sessions that share a service within 15 minutes count as one incident, so a long outage notifies once
-when it opens and once when it ends.
+An outage notifies once when it opens and once when it ends, however long it lasts.
 
 To mute them, [silence](/docs/how-to/alerts/#4-silence-alerts) the label `alertname=Incident`. A silence
 on a service's label doesn't mute incidents, because an incident can cover several services.
@@ -81,7 +95,7 @@ on alert rules for what your users notice, and use incidents to see the rest of 
 
 ## How long they are kept
 
-Incidents are deleted 90 days after they start. Change it with `INCIDENT_SESSION_RETENTION_DAYS` (`0`
+Incidents are deleted 90 days after they end (before v1.3.10, after they start). Change it with `INCIDENT_SESSION_RETENTION_DAYS` (`0`
 keeps them). The logs and spans in them follow the project's own
 [retention](/docs/how-to/retention-and-sampling/).
 
