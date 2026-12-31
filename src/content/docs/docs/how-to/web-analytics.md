@@ -92,9 +92,11 @@ Pick a range with **15m**, **1h**, **24h** (the default), **7d** or **30d**.
 - **Totals:** **Requests**, **Unique visitors**, **Failed requests** (4xx and 5xx),
   **Not found (404)**, **Bandwidth** and **Response time p95**, each with its change against the
   previous period of the same length.
+- **Page views** (v1.3.11): pages opened, without static files, redirects and errors.
 - **Requests over time** and **Status codes**.
 - **Time distribution:** requests by weekday and hour over the last 7 days, in your time zone.
-- **Requested URLs:** pages and API calls, with static files left out. IDs in paths (numbers,
+- **Requested URLs:** pages and API calls, with static files left out. From v1.3.11 it lists only
+  `GET` requests that got an answer. IDs in paths (numbers,
   UUIDs, long hex strings) are grouped as `:id`, so `/catalog/42` and `/catalog/43` count together.
 - **Not found (404):** paths that vulnerability scanners probe (`wp-login`, `/.env`, `.php`, ...)
   are tagged **scanner**; 404s that arrived with a referrer are tagged **broken link**.
@@ -106,7 +108,9 @@ Pick a range with **15m**, **1h**, **24h** (the default), **7d** or **30d**.
 - **Virtual hosts**, **Methods and protocols** and **TLS**.
 
 **Unique visitors** counts distinct client address plus user agent. Known crawlers are left out of
-visitors and the top lists by default, but still count in **Requests**.
+visitors and the top lists by default, but still count in **Requests**. From v1.3.11 visitors behind a
+private load balancer are told apart, and changes in percent compare the same hours of the period
+before, which the page names.
 
 Select a total, a status code or a row in most lists to open the matching requests on the
 **Search** tab. Use the export button for **CSV (every panel)** or **Print or save as PDF**.
@@ -132,6 +136,9 @@ Reading days of raw access logs for every view would be slow, so Web analytics k
 
 Select **How is this built?** in the report to see which hours came from rollups and which were
 read live.
+
+From v1.3.11 the hourly summaries run only for projects whose report was opened in the last 30 days,
+late logs are counted, and the summaries can be switched off in the settings.
 
 Rollups start the first time someone opens Web analytics for a project. The worker then backfills
 the last 7 days, newest hour first, a few hours at a time. Until it catches up, the report says how
@@ -185,7 +192,10 @@ project's audit log.
   **90 days**. When the logs are kept forever, rollups are kept for 400 days.
 - **Bots and crawlers:** **Leave crawlers out** of visitors and top lists (on by default).
   Crawlers are recognised by their user agent (bots, crawlers, monitors, scanners and scripts such
-  as `curl` or `python-requests`), and an empty user agent counts as one.
+  as `curl` or `python-requests`), and an empty user agent counts as one. From v1.3.11 more monitors,
+  load tests and AI agents count as crawlers.
+- **Count in totals** (v1.3.11): when a load balancer and the server behind it both send access logs,
+  turn it off for one of them.
 - **Static files:** the extensions counted as **Static files** rather than pages. The default is
   `css js mjs map png jpg jpeg gif svg webp avif ico woff woff2 ttf eot otf mp4 webm mp3 pdf txt xml json`.
 - **Country lookup:** **DB-IP Lite** or **Off**.

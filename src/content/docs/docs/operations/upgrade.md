@@ -3,7 +3,7 @@ title: Upgrade
 description: Check that it is safe to upgrade, roll out in the right order, and roll back one release if needed.
 ---
 
-<!-- Source: obzly/docs/runbooks/upgrade.md, obzly/docs/releases/v1.1.0.md, obzly/docs/releases/v1.2.0.md, obzly/docs/releases/v1.3.6.md, obzly/docs/releases/v1.3.7.md, obzly/docs/releases/v1.3.8.md, obzly/docs/releases/v1.3.9.md, obzly/docs/releases/v1.3.10.md -->
+<!-- Source: obzly/docs/runbooks/upgrade.md, obzly/docs/releases/v1.1.0.md, obzly/docs/releases/v1.2.0.md, obzly/docs/releases/v1.3.6.md, obzly/docs/releases/v1.3.7.md, obzly/docs/releases/v1.3.8.md, obzly/docs/releases/v1.3.9.md, obzly/docs/releases/v1.3.10.md, obzly/docs/releases/v1.3.11.md -->
 
 Obzly rolls forward one version at a time and can roll back one. **Obzly settings → Updates** (or
 `GET /api/v1/system/upgrade-status`, for admins) tells you whether it is safe to deploy the next
@@ -30,6 +30,41 @@ Warnings don't block an upgrade:
   durable);
 - broker replicas behind (roll brokers one at a time);
 - a failed integrity audit (run `reconcile`; see [Backup & restore](/docs/operations/backup-restore/)).
+
+## Upgrading to v1.3.11
+
+v1.3.11 lets alert rules see data that isn't stored yet, merges rows stored twice, and corrects numbers in
+log patterns, web analytics, cloud cost and cloud posture. **Upgrade the Sites first, in each one the
+brokers, then the workers, then the API and queriers**, then the control plane, then the probes. Let the
+brokers finish before the workers start, and finish the workers quickly. Seven database migrations run on
+start; they are quick and can stay after a rollback. **Coming from v1.3.9, upgrade to v1.3.10 first** (see
+[Upgrading to v1.3.10](#upgrading-to-v1310)).
+
+| Change | Who is affected | What to do |
+| --- | --- | --- |
+| **Seven database migrations** add columns and tables | Everyone | Don't upgrade while `pg_dump` or another long transaction runs |
+| **Alert rules count data still in the ingest buffer** | Installs with separate `worker` pods | Once all workers run v1.3.11, short windows work. Make the window at least a minute longer than the check interval |
+| **A dashboard variable without a value** means all logs | Dashboards with variables | Check panels that stayed empty until someone chose a value |
+| **Log patterns are grouped by new rules** | Pattern hashes typed into SQL | Update them. Saved searches, dashboards and alerts keep working |
+| **Sampling never drops** status 500 and up, panics, fatals, tracebacks, exceptions or AI events | Projects with sampling rules | Expect to store more. Replace rules marked **Broad** with narrower ones |
+| **Web analytics, cost and posture numbers change** | Whoever uses them | Check budgets: some can alert that didn't before |
+| **Cloud cost history is read once more** | AWS cost connections | Nothing. Up to 90 days from the billing API, 13 months from an export; AWS charges $0.01 per Cost Explorer request |
+| **Probes read and save their progress** on the Site | Sites behind a firewall that limits methods | Allow `GET` and `PUT` next to `POST` on `/v1/cloud/cost`, and `GET` next to `POST` on `/v1/cloud/posture` |
+| **The AWS cost export role** allows the export prefix's folder only | CloudFormation stacks you update | Enter `ExportPrefix` without a slash at either end |
+| **Azure idle checks and posture** need **Reader** on the whole subscription | Azure connections | Assign it on the subscription, not on a resource group |
+| **Workers** need 2 GiB of memory or more | Small workers | Remove `GOMEMLIMIT` from them if you set it |
+| **A request that crashes** answers `500`, not an empty `200` | Monitoring | 5xx rates can rise with nothing new broken. Alert on the log line `Background work panicked` |
+
+Existing collector configs keep working. To get the new behaviour, create these again in **Data Sources**
+and apply them: **Kubernetes, AWS WAF, Nginx, Apache, HAProxy, Traefik, Envoy, IIS and MongoDB**. A stack
+trace is then one log, and failed requests get the level error or warn, so check alerts that count lines or
+errors. The new AWS WAF config also redacts secret headers. After you apply it, create the **AWS WAF**
+dashboard preset again to get its service and web ACL choices.
+
+:::caution[Silence some alerts before you roll back]
+A v1.3.10 worker can fire **no data** and **fewer than N** alerts within about 5 minutes of a rollback, for
+projects that do send data. Silence those first. Roll back in the reverse order of the upgrade.
+:::
 
 ## Upgrading to v1.3.10
 
@@ -58,7 +93,7 @@ Kubernetes manifests already do this; change your own copy of the Compose file. 
 | **Obzly's own log lines** now have a level and an RFC 3339 time in UTC | Your own log parsers | Change them for the new format |
 | **MCP** refuses search text it used to misread, such as `level = error` | AI assistants and scripts | Use the [search-bar syntax](/docs/reference/log-query-api/#search-bar-syntax) |
 | **Trace and span ids** sent as OTLP/HTTP with JSON are now stored as sent | Senders that use JSON | Nothing. Logs and traces stored before keep their old ids. Protobuf and gRPC were right |
-| **Alert rules** on installs with separate `worker` pods read stored data only (not new) | Rules with short windows | Give them a window of 15 minutes or more |
+| **Alert rules** on installs with separate `worker` pods read stored data only (not new) | Rules with short windows | Give them a window of 15 minutes or more (fixed in v1.3.11) |
 
 Collectors keep working unchanged. To get the new Kubernetes options and longer retries, generate the
 config again in **Data Sources** and apply it (see
@@ -454,6 +489,9 @@ None of these is needed, and each is safe to do later on its own:
 
 ## Releases that need action
 
+- **v1.3.11** (alert rules see buffered data; fixes to log patterns, web analytics, cost and posture): see
+  [Upgrading to v1.3.11](#upgrading-to-v1311). Seven migrations. Create some collector files again, and let
+  probes use `GET` and `PUT`.
 - **v1.3.10** (one incident per outage, collector options, Endpoints page): see
   [Upgrading to v1.3.10](#upgrading-to-v1310). Two migrations. Move liveness probes off
   `/api/v1/system/health` first.

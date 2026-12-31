@@ -137,9 +137,11 @@ directly under their namespace.
   inventory opens quickly and nothing is cut off. In **Tree** view, a branch loads its children
   when you open it.
 - An asset that isn't seen for `INVENTORY_RETENTION_DAYS` days (default `30`) is dropped;
-  terminated pods and containers go after 24 hours, and deleted workloads after 7 days. A node or
-  cloud resource that is gone while the rest of its cluster or account still reports was replaced or
-  deleted, and is dropped after an hour (a cloud resource can take longer, until it has missed enough scans). See
+  terminated pods and containers go after 24 hours, and deleted workloads after 7 days. A node that
+  is gone while the rest of its cluster still reports was replaced, and is dropped after an hour.
+- From v1.3.11 a cloud resource that was deleted leaves with a **Terminated** entry and a reason in the
+  change feed. What the probe can't read any more shows as not reporting, not as deleted, and the
+  connection as **Partly scanned**. See
   [Configuration](/docs/reference/configuration/#infrastructure-inventory).
 - Health thresholds are the defaults above; they can't be changed per project.
 

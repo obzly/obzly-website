@@ -81,6 +81,10 @@ How rules apply:
 - The first rule that matches wins. Logs no rule matches are all kept.
 - Logs with the same trace ID are kept or dropped together.
 - A project holds up to 50 rules.
+- From v1.3.11 rules never drop lines with a status of 500 or more, with `panic`, `fatal`, `traceback`
+  or `exception`, or AI events.
+- A rule marked **Broad** (v1.3.11) matches every message with the same JSON keys. Delete it and add
+  narrower rules from **Volume & noise**.
 
 :::caution[Rules can match errors]
 A hand-written rule with **Any level** or `error` samples error logs too. Give each rule a level, unless you mean

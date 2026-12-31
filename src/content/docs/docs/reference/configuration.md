@@ -104,7 +104,7 @@ Before you use a bucket or container:
 | `JETSTREAM_REPLICAS` | `3` with routes, else `1` | Ingest stream replicas |
 | `INGEST_STREAM_MAX_BYTES` | 10 GiB | Each signal's buffer. When it is full, ingest answers `429` / `RESOURCE_EXHAUSTED`. All three signals' buffers must fit the broker volume. Compressed batches take about a fifth of the space, so the buffer lasts several times longer |
 | `INGEST_L0_TARGET_BYTES` | 64 MiB | A worker writes a project's first-level segment once this much is buffered... |
-| `INGEST_L0_MAX_AGE` | `10m` (at least `5m`; `1h` before v1.3.5) | ...or once the oldest batch is this old. Buffered rows are searchable in the meantime. With separate `worker` pods, alert rules read stored rows only, so give them a longer window than this |
+| `INGEST_L0_MAX_AGE` | `10m` (at least `5m`; `1h` before v1.3.5) | ...or once the oldest batch is this old. Buffered rows are searchable in the meantime. Alert rules see buffered rows too (before v1.3.11, not with separate `worker` pods) |
 | `INGEST_COMPRESSION` | `auto` | From v1.3.9. `auto` compresses batches on their way through the brokers, to about a fifth for typical logs, once every `worker` and `api` replica can read them. `off` publishes plain JSON. [Set it before rolling back below v1.3.9](/docs/operations/upgrade/#rolling-back) |
 | `INGEST_CONSUMER_REPLICAS` | `0` (follow `JETSTREAM_REPLICAS`) | Leave it empty. From v1.3.9 a pod with a different count refuses to start |
 | `INGEST_SHARD_BALANCE` | `load` | How workers share the ingest shards. `load` spreads each signal's load across workers in proportion to their CPU, moving busy shards to workers with room; `count` gives each worker an even number of shards |
@@ -132,7 +132,7 @@ Before you use a bucket or container:
 | `QUERY_JOB_RESULTS_PER_USER_MB` | `512` | Most kept results one user may have (MiB); at it new long-running queries get `429` |
 | `QUERY_JOB_RESULTS_TOTAL_MB` | `4096` | Most kept results on one api replica's data volume (MiB); at it new long-running queries on that replica get `503` |
 | `QUERY_JOB_ORPHAN_SECONDS` | `120` | A long-running query nobody has read since it started is stopped this long after its start |
-| `GOMEMLIMIT` | managed | Go's soft memory limit. Unset, Obzly keeps it at 90% of the container minus what DuckDB holds; setting it turns that off |
+| `GOMEMLIMIT` | managed | Go's soft memory limit. Unset, Obzly keeps it at 90% of the container minus what DuckDB holds (from v1.3.11 at most 45% on a `worker`, or three times `INGEST_BUFFER_MAX_BYTES`); setting it turns that off |
 | `QUERIER_TOKEN` | empty | Shared by `api` and `querier` replicas: signs query fragments and authenticates the executors' result listener. Executors prove they hold it before they get work, so querier replicas older than v1.2.5 aren't used until upgraded (their share runs in the api process) |
 | `QUERIER_GRPC_ADDR` | `:4319` | An executor's result listener. Internal only |
 | `QUERIER_ADVERTISE_ADDR` | hostname + port | How `api` replicas reach the executor (the pod IP on Kubernetes) |
@@ -177,7 +177,7 @@ See [Alerts & notifications](/docs/how-to/alerts/) for how these are used.
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `ALERT_EVAL_SHARDS` | `1` | Rule evaluation is split this many ways, each shard under its own leader lock |
+| `ALERT_EVAL_SHARDS` | `1` | Rule evaluation is split this many ways, each shard under its own leader lock. From v1.3.11 a worker keeps its locks, so one worker may hold them all |
 | `ALERT_EGRESS_ALLOWLIST` | empty | CIDRs webhooks, SMTP relays and SSO discovery may reach even though they are not public (in-network receivers). An SMTP relay on loopback needs it |
 | `ALERT_EGRESS_DENYLIST` | empty | CIDRs webhooks may never reach (for example the cluster's service range) |
 
