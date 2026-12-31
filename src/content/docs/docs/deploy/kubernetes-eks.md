@@ -169,7 +169,7 @@ projects, plans, API keys and root admin:
    On `ha/`, only `obzly-api` needs this. Keep ingest open: `/v1/logs`, `/v1/traces`,
    `/v1/metrics`, `/api/v1/logs/receiving`, the probes' `/v1/cloud/cost`, `/v1/cloud/posture` and
    `/v1/cloud/advice`, and the OTLP gRPC port (`4317`) stay reachable by collectors and probes
-   directly.
+   directly (from v1.3.11 with `GET` and `PUT` as well as `POST` on the cloud paths).
 4. The Site's own root admin and local accounts keep working as a break-glass path.
 
 ## Control plane manifests

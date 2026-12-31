@@ -200,7 +200,9 @@ load balancer is its own source unless you set a **Source name**.
 1. In the web ACL's logging settings, send logs to a CloudWatch log group. Its name must start with
    `aws-waf-logs-`. For a web ACL on CloudFront, the log group is in `us-east-1`.
 2. In the same settings, redact the `cookie` and `authorization` headers. A logging filter that keeps only
-   blocked and counted requests cuts the volume a lot.
+   blocked and counted requests cuts the volume a lot. From v1.3.11 the generated config also replaces
+   the values of the `authorization`, `cookie`, `x-api-key`, `x-obzly-key` and `proxy-authorization`
+   headers with `REDACTED`.
 3. Generate the config with that **Log group**, and attach the policy:
 
    ```json
@@ -220,7 +222,9 @@ load balancer is its own source unless you set a **Source name**.
    }
    ```
 
-4. Create the **AWS WAF** dashboard from **Dashboards → Dashboard Presets**.
+4. Create the **AWS WAF** dashboard from **Dashboards → Dashboard Presets**. From v1.3.11 it asks which
+   service holds the WAF logs and has a dropdown for the web ACL. When several accounts or regions send
+   to one project, give each its own **Service name**.
 
 If this WAF protects Obzly itself, see [AWS WAF rules for
 Obzly](/docs/best-practices/web-application-firewall/#aws-waf).

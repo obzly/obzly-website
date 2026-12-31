@@ -110,6 +110,10 @@ From v1.3.9 and v1.3.10, a newly generated manifest also:
   collector go on where they were and send nothing twice.
 - **Sends fewer, larger requests**: every second, at most 1,000 records each.
 
+From v1.3.11 a newly generated manifest also stores a stack trace as one log and gives plain-text errors
+the level error. You get fewer, larger logs, a second or two later, so check alerts that count lines or
+errors. **Join stack traces** turns it off.
+
 If you added tolerations by hand, set **Tainted nodes** to match before you generate.
 
 If one project receives several clusters, set **Cluster name** on each.

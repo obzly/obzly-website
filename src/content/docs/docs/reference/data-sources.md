@@ -44,6 +44,10 @@ Collector-based configs share a few conventions:
   traces and metrics while Obzly is busy or unreachable, and send it later. Check the free disk (on
   Windows, twice as much), and move a collector to a new API key before you delete the old one: data sent
   with a deleted key is dropped.
+- **Stack traces and levels.** From v1.3.11 the Kubernetes config stores a stack trace as one log
+  (**Join stack traces** turns it off). The Nginx, Apache, HAProxy, Traefik, Envoy, IIS and MongoDB
+  configs give failed requests the right level: 5xx lines are errors, 4xx lines warnings. For response
+  times, end the Nginx log format with `$request_length $request_time`, or Apache's with `%D`.
 - **Compressed uploads.** Collectors compress what they send, and from v1.3.9 the Fluent Bit config
   does too.
 - **Resource detection.** A `resource_detection` processor fills in cloud and host attributes

@@ -38,7 +38,8 @@ minimal evidence leave it.
   A key without it is refused with a `403` that names the scope.
 - If a Site's ingress only admits the control plane apart from the ingest paths, let the probes
   reach `/v1/cloud/cost`, `/v1/cloud/posture` and `/v1/cloud/advice` on the destination Site, next
-  to `/v1/metrics`. Probes post there directly, never through the control plane.
+  to `/v1/metrics`. Probes call them directly, never through the control plane. From v1.3.11 allow
+  `GET` and `PUT` next to `POST` on `/v1/cloud/cost`, and `GET` next to `POST` on `/v1/cloud/posture`.
 
 ## Turn on cost and posture
 
@@ -110,7 +111,8 @@ With **Automatic** or **FOCUS export only**, the wizard asks **Where the FOCUS e
 the FOCUS 1.2 table with AWS columns, delivered daily (overwrite), to an S3 bucket and prefix. Enter
 the **Bucket** (for example `harborline-billing`), its **Region** and the **Prefix** (for example
 `focus`) in the wizard. The prefix is required: an empty one would give read access to the whole
-bucket. A connection saved with a bucket but no prefix keeps scanning, but saving it again needs
+bucket. From v1.3.11 the AWS template allows only what is under `<prefix>/`, so enter the prefix
+without a slash at either end. A connection saved with a bucket but no prefix keeps scanning, but saving it again needs
 the prefix, and a CloudFormation stack update fails until it's set.
 
 **Azure:** open **Cost Management → Exports → Add**, choose FOCUS cost and usage, daily, to a
@@ -195,7 +197,9 @@ The first view: the cloud at a glance, cost and posture side by side.
 - **Daily cost** over 30 or 90 days, with estimated days and anomalies marked.
 - **Top services** and **Top accounts** this month; click one to open it in the Explorer.
 - **Data status:** what each connection's cost source last delivered: **Source**, **Days
-  covered**, **Final through** and **Delivered**.
+  covered**, **Final through** and **Delivered**. From v1.3.11 a deleted connection shows as **No
+  longer connected**, and an admin can delete its cost for good with **Remove data**. Late taxes, fees
+  and corrections are counted, and last month is final from the 6th at the earliest.
 
 ### Explorer
 
@@ -291,6 +295,9 @@ Most also map to a CIS control. An AWS check uses the FSBP control it stands in 
 keeps its history when Security Hub is turned on or off in a region. A setting the probe couldn't
 read fails the check, with the error as evidence: unknown is never a pass.
 
+From v1.3.11, AWS regions that a service control policy of your Organization blocks are left out. The
+connection's status and the **Coverage** tab name them.
+
 ### Findings
 
 - A finding is **open** while it fails, **resolved** once a later refresh of its scope succeeds
@@ -298,6 +305,7 @@ read fails the check, with the error as evidence: unknown is never a pass.
 - **Suppress** a finding from its drawer with a reason (required) and, optionally, an end date. A
   suppressed finding stays tracked but leaves scores and alerts, and counts again when the
   suppression ends. **Lift suppression** ends it early. Suppressions go into the audit log.
+- From v1.3.11 a finding suppressed in Security Hub is suppressed here too.
 - Each finding keeps its history: when it opened, resolved, reopened and was suppressed, and by
   whom.
 - Changing a finding, a recommendation or a budget needs membership of its project.
@@ -328,6 +336,9 @@ read fails the check, with the error as evidence: unknown is never a pass.
 **Alerts** (top right) opens **Alert on new findings**: pick the Site and project the connection
 delivers findings to, the minimum severity (**High and critical** by default) and the channels. A
 finding alerts once when it opens or reopens; suppressed findings never do.
+
+From v1.3.11 the same channels also get **Cloud posture not read** when a connection needs a permission
+that nothing else covers, or wasn't refreshed for 3 days.
 
 ## Recommendations
 

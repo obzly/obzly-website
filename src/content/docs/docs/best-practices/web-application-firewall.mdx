@@ -51,7 +51,8 @@ anyone who knows its ID can send logs to it, WAF or not.
 
 A few defaults also have to change:
 
-- **Methods.** The UI, SCIM and MCP use `PUT`, `PATCH` and `DELETE`.
+- **Methods.** The UI, SCIM and MCP use `PUT`, `PATCH` and `DELETE`. From v1.3.11, probes with cloud
+  connections also send `PUT` to `/v1/cloud/cost`.
 - **Content types.** Telemetry is `application/x-protobuf`, RUM is `text/plain`, SCIM is
   `application/scim+json`, and probe screenshots are `image/jpeg`.
 - **Compressed bodies.** Collectors and probes send `Content-Encoding: gzip`, Prometheus sends `snappy`.

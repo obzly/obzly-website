@@ -102,7 +102,9 @@ On the **Rules** tab, create a rule and pick its **Data**:
 
 For log pattern rules, the baseline is the time just before the window: an hour, 6 hours, a day
 (the default) or a week. **At least (logs)** ignores patterns with fewer logs in the window. A
-pattern not seen in the baseline gets a very large value, so it always passes the threshold.
+pattern not seen in the baseline gets a very large value, so it always passes the threshold. From
+v1.3.11 pattern rules ignore small changes and lines that come at the same time on other days, one
+incident is one alert, and a project with little history shows **waiting**.
 
 You can also start a rule from a chart in Logs: **Create alert** opens the rule
 editor with the chart's query filled in. See [Explore logs](/docs/how-to/explore-logs/).
@@ -122,6 +124,10 @@ Then set the condition, timing and message:
 | Summary | | up to 2,000 characters | Included in every notification |
 | Description / runbook | | up to 4,000 characters | What to check or do. The built-in templates add it to every message, and templates can use it as `{{.Rule.Description}}` |
 | Labels | | up to 20 | Added to every alert, for example `severity=page`, `team=core`. Names must match `[a-zA-Z_][a-zA-Z0-9_]*`, and `alertname` is reserved |
+
+From v1.3.11 rules also count data that isn't stored yet, so short windows work on installs with
+separate `worker` pods. Make **Over the last** at least a minute longer than **Check every**. A new or
+changed rule can show **waiting** for up to 2 minutes.
 
 Use **Preview** to run the query once and see the series it would produce, without saving or
 changing anything.

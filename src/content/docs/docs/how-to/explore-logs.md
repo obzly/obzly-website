@@ -67,7 +67,8 @@ Top values, Table and Donut can be saved; heatmaps and comparisons can't. See
 - **AWS WAF preset** (**Dashboards → Dashboard Presets → AWS WAF**, v1.3.3): requests, blocks,
   rules, client IPs, countries, URIs, fingerprints, labels and count-mode matches from the
   [AWS WAF data source](/docs/reference/data-sources/#cloud). Its **Rule details** tab reads the
-  full record with SQL, so keep it to short ranges.
+  full record with SQL, so keep it to short ranges. From v1.3.11 it asks which service holds the WAF
+  logs and has a dropdown for the web ACL.
 - **Keep fast** (v1.3.3): the Site computes the dashboard's logs panels for each hour as it ends,
   so the last day opens from the cache. It costs a little background work every 10 minutes and some
   Valkey memory per panel. The AWS WAF preset turns it on. From v1.3.8 the background work on SQL,
@@ -87,6 +88,9 @@ or p95, the rule counts the matching lines instead. Set the threshold and channe
 **Copy as SQL** copies the query behind the chart, to run or edit in SQL mode.
 
 ### SQL results
+
+From v1.3.11, `now()` works in time filters, such as
+`WHERE timestamp > now() - INTERVAL 5 MINUTE` (UTC), in SQL mode, panels, alert rules and MCP.
 
 From v1.3.10, a mistake in the SQL shows the place in the statement and a hint, and a result that isn't
 a number, such as a rate over zero logs, is empty instead of failing the query. A statement whose numbers
@@ -170,7 +174,9 @@ The **Patterns** tab groups messages by their shape (pattern) over **1h**, **3h*
   and **Show** to filter.
 
 Generated IDs, names, emails, pod suffixes, quoted and JSON values, and access log paths don't
-make a pattern each, so an access log has one pattern per method and status class. For a week after an upgrade regroups patterns, **New**
+make a pattern each, so an access log has one pattern per method and status class. From v1.3.11
+the same goes for addresses, dates, URLs and colour codes, JSON logs are told apart by their message,
+and health checks have their own pattern. For a week after an upgrade regroups patterns, **New**
 and **Dropping** (and the Anomalies badge and log pattern alerts) leave out the patterns that
 changed, and the tab says so.
 
@@ -191,7 +197,8 @@ The **Volume & noise** tab shows where your log volume comes from:
   **Could save**.
 - **Lines per day by service** (or **Bytes**) over the last 14 days, in UTC.
 - **By level:** share of lines over the last 7 days.
-- **Noisiest patterns:** the biggest patterns by lines over the last 7 days, each with a
+- **Services** (v1.3.11): lines, share, rough size and the change week on week for each service.
+- **Noisiest patterns:** the biggest patterns by lines in the last 24 hours (v1.3.11), each with a
   suggestion. Nothing changes until you add a rule.
 
 Suggestions go by level: **debug** and **trace** lines are dropped, **info** and other levels are
@@ -208,6 +215,9 @@ suggested. Saves are estimated from the project's average stored line size.
 The rule matches that pattern for its service and level. It is added first in **Project settings
 › Retention & sampling › Log sampling rules**, so it wins over broader rules (the first matching
 rule applies). A project holds up to 50 rules; adding them needs a project owner or admin.
+
+From v1.3.11 sampling never drops lines with a status of 500 or more, with `panic`, `fatal`,
+`traceback` or `exception`, or AI events.
 
 Sampling happens at ingest and applies to new lines only. Sampled-out lines are not stored, so
 searches and charts count only the kept lines.

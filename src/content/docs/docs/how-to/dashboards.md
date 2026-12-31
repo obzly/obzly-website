@@ -101,8 +101,10 @@ A variable is a menu at the top of the dashboard that changes several panels at 
 
 1. Click **Edit**, then **Variables**.
 2. Add a variable with a key (letters, digits and underscores), a label and a source: a **Static
-   list**, **Metric label values** or **Trace services**.
+   list**, **Metric label values**, **Trace services** or (v1.3.11) **Log field values**.
 3. Use it in panels as `${key}`: in log filter values, a trace service or operation, or PromQL.
+
+In a log filter, a variable without a value means all logs (v1.3.11).
 
 In PromQL, match variables with a regular expression. When nothing is picked, the variable becomes
 `.*` and the panel shows everything:
